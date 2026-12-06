@@ -1,11 +1,10 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 //
-// Idempotently prepends a 2-line license header to all project-authored
-// source files. Run via:  node scripts/add-license-header.mjs
+// Prepends a 2-line license header to the configured source paths and file types.
+// Run via: node scripts/add-license-header.mjs
 //
-// Files that already contain "SPDX-License-Identifier" are skipped, so it
-// is safe to re-run after adding new files.
+// Files that already contain "SPDX-License-Identifier" are skipped.
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, extname } from "node:path";

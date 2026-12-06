@@ -10,30 +10,35 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot
-$nodeModules = Join-Path $root "node_modules"
+& (Join-Path $PSScriptRoot "setup.ps1") -IfNeeded
 
-if (-not (Test-Path $nodeModules)) {
-    Write-Host "First-time setup needed..." -ForegroundColor Yellow
-    & (Join-Path $PSScriptRoot "setup.ps1")
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Keep Vite in the current console so Ctrl+C stops it, matching start-all.sh.
+# Only the browser-ready check runs in the background; no shell command is
+# assembled from the checkout path (which may contain spaces or apostrophes).
+$browserJob = $null
+try {
+    if (-not $NoBrowser) {
+        $browserJob = Start-Job -ScriptBlock {
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+                Start-Sleep -Milliseconds 400
+                try {
+                    $response = Invoke-WebRequest -Uri "http://localhost:5173" -UseBasicParsing -TimeoutSec 1 -ErrorAction Stop
+                    if ($response.StatusCode -eq 200) {
+                        Start-Process "http://localhost:5173"
+                        return
+                    }
+                } catch { }
+            } while ((Get-Date) -lt $deadline)
+            Write-Warning "Vite did not respond at http://localhost:5173 within 30 seconds."
+        }
+    }
+    Write-Host "Running. Ctrl+C to stop." -ForegroundColor Green
+    & (Join-Path $PSScriptRoot "start-frontend.ps1")
+} finally {
+    if ($null -ne $browserJob) {
+        Stop-Job -Job $browserJob
+        Receive-Job -Job $browserJob
+        Remove-Job -Job $browserJob
+    }
 }
-
-$args = "-NoExit -Command `"`$Host.UI.RawUI.WindowTitle='Open_Duck_Mini_Viewer'; Set-Location '$root'; npm run dev`""
-Start-Process powershell -ArgumentList $args | Out-Null
-
-if (-not $NoBrowser) {
-    Write-Host "Waiting for Vite to come up..." -ForegroundColor Cyan
-    $deadline = (Get-Date).AddSeconds(30)
-    do {
-        Start-Sleep -Milliseconds 400
-        try {
-            $r = Invoke-WebRequest -Uri "http://localhost:5173" -UseBasicParsing -TimeoutSec 1 -ErrorAction Stop
-            if ($r.StatusCode -eq 200) { break }
-        } catch { }
-    } while ((Get-Date) -lt $deadline)
-    Start-Process "http://localhost:5173"
-}
-
-Write-Host ""
-Write-Host "Running. Stop by closing the dev-server window." -ForegroundColor Green

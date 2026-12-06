@@ -9,14 +9,5 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-needs_install="false"
-if [[ ! -d node_modules ]]; then
-  needs_install="true"
-elif [[ package.json -nt node_modules ]]; then
-  needs_install="true"
-fi
-if [[ "$needs_install" == "true" ]]; then
-  echo "Installing / updating dependencies..."
-  npm install
-fi
-exec npm run dev
+"$root/scripts/setup.sh" --if-needed
+exec npm run dev -- --port 5173 --strictPort

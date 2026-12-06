@@ -1,16 +1,15 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTelemetry } from "./hooks/useTelemetry";
-import { usePoseOverrides } from "./hooks/usePoseOverrides";
+import { useRobotControls } from "./hooks/useRobotControls";
 import { usePanelVisibility } from "./hooks/usePanelVisibility";
 import { useColorOverrides } from "./hooks/useColorOverrides";
 import { MAX_SIDE_WIDTH, MIN_SIDE_WIDTH, useColumnWidths } from "./hooks/useColumnWidths";
 import { MAX_ROW_HEIGHT, MIN_ROW_HEIGHT, useRowHeights } from "./hooks/useRowHeights";
 import { useScrollEdges } from "./hooks/useScrollEdges";
-import { useVelocityControl } from "./hooks/useVelocityControl";
-import { fetchJointConfigs, sendCommand } from "./robot";
+import { fetchJointConfigs } from "./robot";
 import type { JointConfig } from "./types";
 import { StatusBar } from "./components/StatusBar";
 import { JointTable } from "./components/JointTable";
@@ -26,6 +25,7 @@ import { PanelVisibilityPicker } from "./components/PanelVisibilityPicker";
 import { PaintToolbar } from "./components/PaintToolbar";
 import { ColorPanel } from "./components/ColorPanel";
 import { Resizer } from "./components/Resizer";
+import { SimulationPanel } from "./components/SimulationPanel";
 
 // Hue across the full circle, kept in a saturation/lightness band that
 // reads as "colourful but not muddy or washed out" — used by the
@@ -50,11 +50,44 @@ function randomVibrantHex(): string {
 export default function App() {
   const { tele, jointHistory } = useTelemetry();
   const [panels, setPanels] = usePanelVisibility();
-  const pose = usePoseOverrides(tele);
-  // App-level so the drive command survives the operator panel being
-  // hidden or remounted (e.g. crossing the narrow-layout breakpoint).
-  const velocity = useVelocityControl();
-
+  const {
+    backend,
+    physics,
+    switchingBackend,
+    simulationError,
+    simulationReady,
+    estopOn,
+    controller,
+    canDrive,
+    canPlayMotion,
+    canEditPose,
+    velocity,
+    pose,
+    effectiveTele,
+    lookMode,
+    setLookMode,
+    handleBackendChange,
+    handleSimulationPause,
+    handleSimulationReset,
+    handleMotion,
+    handleEstop,
+    handlePoseEnabled,
+    handlePoseOverride,
+    handleClearPose,
+    handleLook,
+    handleCenter,
+  } = useRobotControls(tele);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [toolbarHeight, setToolbarHeight] = useState(100);
+  useEffect(() => {
+    const toolbar = toolbarRef.current;
+    if (!toolbar) return;
+    const observer = new ResizeObserver(() =>
+      setToolbarHeight(toolbar.getBoundingClientRect().height),
+    );
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, []);
   const [jointConfigs, setJointConfigs] = useState<JointConfig[]>([]);
   useEffect(() => {
     fetchJointConfigs()
@@ -64,14 +97,11 @@ export default function App() {
       });
   }, []);
 
-  const effectiveTele = useMemo(() => pose.apply(tele), [pose, tele]);
-  const estopOn = effectiveTele?.mode === "estop";
-
-  // Appearance (color overrides) — kept in App so both the on-viewer paint
-  // mode and the legacy ColorPanel can drive the same override map.
+  // Share color overrides between viewer paint controls and ColorPanel.
   const [linkNames, setLinkNames] = useState<string[]>([]);
   const [linkDefaults, setLinkDefaults] = useState<Record<string, string>>({});
   const [selectedLink, setSelectedLink] = useState<string | null>(null);
+  const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const [paintMode, setPaintMode] = useState(false);
   // Active paint colour. Click on a part → that part is painted with this
   // colour; dragging the picker afterwards live-updates whatever was last
@@ -148,7 +178,6 @@ export default function App() {
     },
     [paintColor, setColorOverrides],
   );
-  // ColorPanel handlers — kept around for the right-column panel.
   const handleSetColor = useCallback(
     (link: string, hex: string) => setColorOverrides((prev) => ({ ...prev, [link]: hex })),
     [setColorOverrides],
@@ -207,17 +236,6 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [paintMode, exitPaint]);
 
-  // Gaze-follow ("Look") mode — the viewer reports where the cursor points
-  // in the robot's frame; the robot turns its head to follow. Releasing the
-  // mode hands the head back to the gait / motions.
-  const [lookMode, setLookMode] = useState(false);
-  const handleLook = useCallback((target: { yaw_deg: number; pitch_deg: number }) => {
-    void sendCommand({ kind: "look", target });
-  }, []);
-  useEffect(() => {
-    if (!lookMode) void sendCommand({ kind: "look", target: null });
-  }, [lookMode]);
-
   // When the viewer is shown, each side column uses the resizable fixed
   // width — but on small viewports we shrink them proportionally so the
   // viewer keeps at least VIEWER_MIN_PX. Saved preferences stay intact
@@ -240,7 +258,7 @@ export default function App() {
   }, [columnWidths, viewportWidth]);
 
   const VIEWER_MIN_VERT_PX = 200;
-  const LAYOUT_OVERHEAD_VERT_PX = 80; // status bar + paddings + 2 resizers
+  const LAYOUT_OVERHEAD_VERT_PX = toolbarHeight + 40; // toolbar + paddings + 2 resizers
   const ROW_FLOOR_PX = 80;
   const effectiveRows = useMemo(() => {
     const desired = rowHeights.top + rowHeights.bottom;
@@ -253,7 +271,7 @@ export default function App() {
       top: Math.max(ROW_FLOOR_PX, Math.round(rowHeights.top * scale)),
       bottom: Math.max(ROW_FLOOR_PX, Math.round(rowHeights.bottom * scale)),
     };
-  }, [rowHeights, viewportHeight]);
+  }, [rowHeights, viewportHeight, LAYOUT_OVERHEAD_VERT_PX]);
   const leftAsideRef = useScrollEdges<HTMLElement>();
   const rightAsideRef = useScrollEdges<HTMLElement>();
   const sideColClass = "scroll-edges flex flex-col gap-3 overflow-y-auto";
@@ -265,7 +283,7 @@ export default function App() {
 
   const leftPanels = effectiveTele ? (
     <>
-      {panels.battery && (effectiveTele.battery || effectiveTele.system) && (
+      {panels.battery && (
         <BatteryGauge battery={effectiveTele.battery} system={effectiveTele.system} />
       )}
       {panels.imu && <ImuPanel imu={effectiveTele.imu} feet={effectiveTele.feet} />}
@@ -280,17 +298,6 @@ export default function App() {
 
   const rightPanels = (
     <>
-      {panels.poseEditor && effectiveTele && (
-        <PoseEditorPanel
-          joints={effectiveTele.joints}
-          jointConfigs={jointConfigs}
-          enabled={pose.enabled}
-          onEnabledChange={pose.setEnabled}
-          overrides={pose.overrides}
-          onSetOverride={pose.setOverride}
-          onClearOverrides={pose.clear}
-        />
-      )}
       {panels.operator && (
         <ControlPanel
           estopOn={estopOn}
@@ -298,6 +305,26 @@ export default function App() {
           vel={velocity.vel}
           onMove={velocity.onMove}
           onTurn={velocity.onTurn}
+          onEstop={handleEstop}
+          onMotion={handleMotion}
+          physics={physics}
+          driveDisabled={!canDrive}
+          motionsDisabled={!canPlayMotion}
+          motionPlaying={physics && controller === "motion"}
+          inputEpoch={velocity.inputEpoch}
+        />
+      )}
+      {panels.poseEditor && effectiveTele && (
+        <PoseEditorPanel
+          joints={effectiveTele.joints}
+          jointConfigs={jointConfigs}
+          enabled={pose.enabled}
+          onEnabledChange={handlePoseEnabled}
+          overrides={pose.overrides}
+          onSetOverride={handlePoseOverride}
+          onClearOverrides={handleClearPose}
+          disabled={!canEditPose}
+          physics={physics}
         />
       )}
       {panels.color && (
@@ -330,38 +357,46 @@ export default function App() {
     !!odom &&
     (Math.abs(odom.x_m) > 0.01 || Math.abs(odom.y_m) > 0.01 || Math.abs(odom.yaw_deg) > 1);
   const viewerInner = (
-    <>
-      <DuckViewer
-        joints={effectiveTele?.joints ?? []}
-        imu={effectiveTele?.imu}
-        odom={effectiveTele?.odom}
-        feet={effectiveTele?.feet}
-        colorOverrides={colorOverrides}
-        onLinkNames={handleLinkNames}
-        onLinkDefaults={handleLinkDefaults}
-        paintMode={paintMode}
-        selectedLink={selectedLink}
-        onSelectLink={paintMode ? handlePickPart : setSelectedLink}
-        lookMode={lookMode}
-        onLook={handleLook}
-      />
-      <button
-        type="button"
-        onClick={pose.clear}
-        disabled={!hasPoseChanges}
-        // Sits between the AxesPanel (top-left) and InspectPanel
-        // (top-right). `left/right [4.5rem]` reserves enough room for
-        // both panels collapsed; `mx-auto` keeps the button itself
-        // centred in whatever band remains.
-        className="absolute top-3 left-[4.5rem] right-[4.5rem] mx-auto z-20 w-fit px-2 py-1 rounded text-[11px] bg-slate-900/80 backdrop-blur border border-slate-700 text-slate-200 hover:bg-slate-800 shadow disabled:opacity-40 disabled:hover:bg-slate-900/80 disabled:cursor-not-allowed"
-        title="Reset pose — clear overrides and resume live telemetry"
-      >
-        ↺ Home
-      </button>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="relative flex-1 min-h-0">
+        <DuckViewer
+          joints={effectiveTele?.joints ?? []}
+          imu={effectiveTele?.imu}
+          odom={effectiveTele?.odom}
+          feet={effectiveTele?.feet}
+          basePose={physics ? effectiveTele?.basePose : undefined}
+          animationPose={!physics && !pose.enabled ? effectiveTele?.animationPose : undefined}
+          simulationTime={physics ? effectiveTele?.simulation?.simTime : undefined}
+          footPositions={physics ? effectiveTele?.footPositions : undefined}
+          colorOverrides={colorOverrides}
+          onLinkNames={handleLinkNames}
+          onLinkDefaults={handleLinkDefaults}
+          paintMode={paintMode}
+          selectedLink={selectedLink}
+          onSelectLink={paintMode ? handlePickPart : setSelectedLink}
+          onHoverLink={setHoveredLink}
+          lookMode={lookMode && canEditPose}
+          onLook={handleLook}
+        />
+        <button
+          type="button"
+          onClick={handleClearPose}
+          disabled={!canEditPose || !hasPoseChanges}
+          // Sits between the AxesPanel (top-left) and InspectPanel
+          // (top-right). `left/right [4.5rem]` reserves enough room for
+          // both panels collapsed; `mx-auto` keeps the button itself
+          // centred in whatever band remains.
+          className="absolute top-3 left-[4.5rem] right-[4.5rem] mx-auto z-20 w-fit px-2 py-1 rounded text-[11px] bg-slate-900/80 backdrop-blur border border-slate-700 text-slate-200 hover:bg-slate-800 shadow disabled:opacity-40 disabled:hover:bg-slate-900/80 disabled:cursor-not-allowed"
+          title="Reset pose — clear overrides and resume live telemetry"
+        >
+          ↺ Home
+        </button>
+      </div>
       {paintMode ? (
         <PaintToolbar
           paintColor={paintColor}
           selectedLink={selectedLink}
+          hoveredLink={hoveredLink}
           overrides={colorOverrides}
           onPaintColorChange={handlePaintColorChange}
           onRandomizeAll={handleRandomizeAll}
@@ -370,11 +405,16 @@ export default function App() {
           onClose={exitPaint}
         />
       ) : (
-        <div className="absolute bottom-3 left-[9rem] right-[4.5rem] mx-auto z-20 w-fit flex gap-2">
+        <div
+          aria-label="Viewer tools"
+          role="toolbar"
+          className="shrink-0 flex flex-wrap justify-center gap-2 border-t border-slate-800 bg-slate-950 px-2 py-1.5"
+        >
           <button
             type="button"
             onClick={() => setLookMode((v) => !v)}
-            className={`px-3 py-1.5 rounded-lg text-xs backdrop-blur border shadow ${
+            disabled={!canEditPose}
+            className={`min-h-10 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs border disabled:opacity-40 disabled:cursor-not-allowed ${
               lookMode
                 ? "bg-duck-600 hover:bg-duck-500 border-duck-500 text-white"
                 : "bg-slate-900/80 hover:bg-slate-800 border-slate-700 text-slate-200"
@@ -386,39 +426,54 @@ export default function App() {
           <button
             type="button"
             onClick={() => setPaintMode(true)}
-            className="px-3 py-1.5 rounded-lg text-xs bg-slate-900/80 backdrop-blur border border-slate-700 text-slate-200 hover:bg-slate-800 shadow"
+            className="min-h-10 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800"
             title="Enter paint mode — click parts to recolour them"
           >
             🎨 Paint
           </button>
           <button
             type="button"
-            onClick={() => void sendCommand({ kind: "reset_odom" })}
-            disabled={!hasWandered}
-            className="px-3 py-1.5 rounded-lg text-xs bg-slate-900/80 backdrop-blur border border-slate-700 text-slate-200 hover:bg-slate-800 shadow disabled:opacity-40 disabled:hover:bg-slate-900/80 disabled:cursor-not-allowed"
-            title="Center — bring the duck back to the middle of the grid"
+            onClick={handleCenter}
+            disabled={!hasWandered || (physics && !simulationReady)}
+            className="min-h-10 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-slate-900 disabled:cursor-not-allowed"
+            title="Center — bring the duck back to the middle of the grid without changing its pose"
           >
             🎯 Center
           </button>
         </div>
       )}
-    </>
+    </div>
   );
 
   return (
     <div className="h-screen flex flex-col">
-      <StatusBar mode={effectiveTele?.mode} battery={effectiveTele?.battery}>
-        <PanelVisibilityPicker
-          panels={panels}
-          onToggle={(key) => setPanels((prev) => ({ ...prev, [key]: !prev[key] }))}
-          onSetAll={(value) =>
-            setPanels(
-              (prev) => Object.fromEntries(Object.keys(prev).map((k) => [k, value])) as typeof prev,
-            )
-          }
-          onApplyPreset={(preset) => setPanels(preset)}
+      <div ref={toolbarRef} className="shrink-0">
+        <StatusBar mode={effectiveTele?.mode} battery={effectiveTele?.battery}>
+          <PanelVisibilityPicker
+            panels={panels}
+            onToggle={(key) => setPanels((prev) => ({ ...prev, [key]: !prev[key] }))}
+            onSetAll={(value) =>
+              setPanels(
+                (prev) =>
+                  Object.fromEntries(Object.keys(prev).map((k) => [k, value])) as typeof prev,
+              )
+            }
+            onApplyPreset={(preset) => setPanels(preset)}
+          />
+        </StatusBar>
+
+        <SimulationPanel
+          backend={backend}
+          simulation={physics ? tele?.simulation : undefined}
+          motion={physics ? tele?.motion : undefined}
+          switching={switchingBackend}
+          error={simulationError}
+          estopOn={estopOn}
+          onBackendChange={handleBackendChange}
+          onPause={handleSimulationPause}
+          onReset={handleSimulationReset}
         />
-      </StatusBar>
+      </div>
 
       {isNarrow ? (
         <div className="flex-1 flex flex-col gap-2 p-3 overflow-hidden">

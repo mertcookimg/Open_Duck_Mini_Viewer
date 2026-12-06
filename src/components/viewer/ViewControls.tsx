@@ -38,14 +38,14 @@ export function ViewControls({ onRotate, onZoom, onReset, onPreset }: Props) {
         <span />
       </div>
 
-      <div className="absolute bottom-3 right-3 flex flex-col gap-1 p-2 bg-slate-900/80 rounded-lg backdrop-blur z-10">
+      <div className="absolute bottom-3 right-3 grid grid-cols-2 gap-1 p-2 bg-slate-900/80 rounded-lg backdrop-blur z-10">
         <button className={BTN} onClick={() => onZoom(0.85)} aria-label="zoom in">
           +
         </button>
         <button className={BTN} onClick={() => onZoom(1.15)} aria-label="zoom out">
           −
         </button>
-        <div className="h-px bg-slate-700 my-1" />
+        <div className="col-span-2 h-px bg-slate-700 my-1" />
         <button className={BTN} onClick={() => onPreset("front")} title="front (1)">
           F
         </button>

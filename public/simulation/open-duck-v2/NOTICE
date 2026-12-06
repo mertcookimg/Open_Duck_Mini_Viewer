@@ -1,0 +1,42 @@
+Open Duck Mini V2 - official learned walking policy and simulation assets
+
+This directory contains material from the two upstream projects listed below.
+Third-party materials retain their upstream terms. This notice records sources
+and modifications; it does not relicense those materials.
+
+Policy:
+  Copyright (c) Antoine Pirrone and the Open Duck contributors.
+  https://github.com/apirrone/Open_Duck_Mini
+  Revision: b23317a485b3cec7d8417f352478778b3475173c (v2)
+  Original path: BEST_WALK_ONNX_2.onnx
+  Local path: policy.onnx (renamed; network weights are unmodified)
+  License: Apache License, Version 2.0.
+  The LICENSE file in this directory reproduces that license for policy.onnx.
+
+MuJoCo model, collision/visual meshes, scene, and reference period:
+  https://github.com/apirrone/Open_Duck_Playground
+  Revision: b9be205ac64488c23504ca42e5ec790337adeec3
+  Original directory: playground/open_duck_mini_v2/
+  xmls/open_duck_mini_v2.xml -> robot.xml
+  xmls/scene_flat_terrain.xml -> scene.xml
+  xmls/assets/*.stl -> assets/*.stl
+
+Local changes:
+  The scene's include filename is changed to robot.xml.
+  scene.xml includes a source and modification comment describing this change.
+  XML text line endings may be normalized by Git.
+  No inertia, contact, friction, joint, actuator, mesh, or policy values are changed.
+  The physics timestep (0.002 s) is set by the runtime, as in upstream inference.
+
+Controller contract:
+  playground/open_duck_mini_v2/mujoco_infer.py
+  playground/open_duck_mini_v2/mujoco_infer_base.py
+  The reference period (0.54 s, 50 FPS, 27 control steps) was extracted from
+  data/polynomial_coefficients.pkl. The browser uses only this period and does
+  not load or execute pickle files.
+
+manifest.json records source revisions, file hashes, the 101-element input
+contract, named actuator order, default targets, and control settings.
+scripts/simulation-reference.py reproduces the pipeline with native MuJoCo
+3.10.0 and ONNX Runtime 1.31.1. It is a simulation reference, not a hardware
+runtime or a claim of exact real-world speed tracking.

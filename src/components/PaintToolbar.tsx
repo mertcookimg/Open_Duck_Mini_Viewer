@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 interface Props {
   paintColor: string;
   selectedLink: string | null;
+  hoveredLink: string | null;
   overrides: Record<string, string>;
   onPaintColorChange: (hex: string) => void;
   onRandomizeAll: () => void;
@@ -31,11 +32,11 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/;
  * Bottom-of-viewer paint controls. Bucket-tool model: clicking a part on
  * the 3D model paints it with `paintColor`; the picker / presets / hex
  * input edit `paintColor` and live-update whatever part was last clicked.
- * No "scope" toggle — keep the active operation single and obvious.
  */
 export function PaintToolbar({
   paintColor,
   selectedLink,
+  hoveredLink,
   overrides,
   onPaintColorChange,
   onRandomizeAll,
@@ -45,6 +46,7 @@ export function PaintToolbar({
 }: Props) {
   const overrideCount = Object.keys(overrides).length;
   const overrideForSelected = selectedLink ? overrides[selectedLink] : undefined;
+  const previewLink = hoveredLink ?? selectedLink;
 
   const [hexDraft, setHexDraft] = useState(paintColor);
   useEffect(() => {
@@ -63,14 +65,11 @@ export function PaintToolbar({
 
   return (
     <div
+      role="toolbar"
+      aria-label="Paint tools"
       className={
-        // Sit between the two view-control panels (D-pad ~7.5rem on the left,
-        // zoom column ~3rem on the right). `mx-auto` + `max-w` keeps the
-        // toolbar centred on wide viewers; on narrow viewers it shrinks to
-        // the available band and wraps to multiple rows instead of
-        // overlapping the view controls.
-        "absolute bottom-3 left-[9rem] right-[4.5rem] mx-auto z-20 " +
-        "max-w-[44rem] bg-slate-900/90 backdrop-blur rounded-lg " +
+        "shrink-0 max-h-[40%] overflow-y-auto " +
+        "bg-slate-900/90 backdrop-blur rounded-lg " +
         "border border-slate-700 shadow-lg p-2 flex flex-wrap " +
         "items-center justify-center gap-2 text-xs text-slate-200"
       }
@@ -103,11 +102,17 @@ export function PaintToolbar({
           style={{ background: c }}
         />
       ))}
-      <span className="text-[10px] text-slate-500 truncate max-w-[10rem]">
-        {selectedLink ? (
+      <span
+        aria-label="Paint target"
+        title={previewLink ?? undefined}
+        className="text-[10px] text-slate-400 truncate max-w-[10rem]"
+      >
+        {previewLink ? (
           <>
-            <span className="uppercase mr-1">Last</span>
-            <span className="text-slate-300">{selectedLink}</span>
+            <span className="uppercase mr-1">{hoveredLink ? "Target" : "Selected"}</span>
+            <span className={hoveredLink ? "text-cyan-300" : "text-slate-200"}>
+              {previewLink.replaceAll("_", " ")}
+            </span>
           </>
         ) : (
           <span className="italic">Click a part to paint it</span>

@@ -12,6 +12,8 @@ interface Props {
   overrides: Record<string, number>;
   onSetOverride: (name: string, angleDeg: number) => void;
   onClearOverrides: () => void;
+  disabled?: boolean;
+  physics?: boolean;
 }
 
 const GROUP_ORDER = ["Left Leg", "Right Leg", "Head", "Antennas", "Other"] as const;
@@ -35,6 +37,8 @@ export function PoseEditorPanel({
   overrides,
   onSetOverride,
   onClearOverrides,
+  disabled = false,
+  physics = false,
 }: Props) {
   const configMap = useMemo(
     () => new Map(jointConfigs.map((cfg) => [cfg.name, cfg])),
@@ -55,7 +59,11 @@ export function PoseEditorPanel({
   }, [joints]);
 
   return (
-    <div className="bg-slate-900 rounded-lg p-3 space-y-2">
+    <fieldset
+      disabled={disabled}
+      aria-label="Pose Editor"
+      className="bg-slate-900 rounded-lg p-3 space-y-2 disabled:opacity-40"
+    >
       <div className="flex items-center justify-between">
         <div className="text-xs uppercase text-slate-400">Pose Editor</div>
         <div className="flex items-center gap-2">
@@ -76,11 +84,18 @@ export function PoseEditorPanel({
           </label>
         </div>
       </div>
-      {!enabled && (
+      {physics ? (
         <div className="text-[11px] text-slate-500">
-          While off, live telemetry drives the joints. Enable to override them with the slider
-          values below.
+          Sliders drive the motors with physics; the walking model pauses while editing. Movement
+          controls return to walking. Reset clears edits. Antennas are visual only.
         </div>
+      ) : (
+        !enabled && (
+          <div className="text-[11px] text-slate-500">
+            While off, live telemetry drives the joints. Enable to override them with the slider
+            values below.
+          </div>
+        )
       )}
       <div className="space-y-3">
         {grouped.map((group) => (
@@ -91,14 +106,29 @@ export function PoseEditorPanel({
               const min = cfg?.min_deg ?? -90;
               const max = cfg?.max_deg ?? 90;
               const value = overrides[joint.name] ?? joint.angle_deg;
+              const hasSavedTarget = Object.hasOwn(overrides, joint.name);
               return (
                 <div key={joint.name} className="space-y-0.5">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-300 truncate">{joint.name}</span>
-                    <span className="tabular-nums text-slate-200">{value.toFixed(1)} deg</span>
+                    <span
+                      aria-label={`Current angle ${joint.name}`}
+                      className="tabular-nums whitespace-nowrap text-slate-400"
+                    >
+                      Current {joint.angle_deg.toFixed(1)}°
+                    </span>
                   </div>
+                  {hasSavedTarget && (
+                    <div
+                      aria-label={`${enabled ? "Target angle" : "Saved target"} ${joint.name}`}
+                      className={`text-right text-[11px] tabular-nums ${enabled ? "text-duck-400" : "text-slate-500"}`}
+                    >
+                      {enabled ? "Target" : "Saved target (off)"} {value.toFixed(1)}°
+                    </div>
+                  )}
                   <input
                     type="range"
+                    aria-label={joint.name}
                     min={min}
                     max={max}
                     step={0.5}
@@ -118,6 +148,6 @@ export function PoseEditorPanel({
           </div>
         ))}
       </div>
-    </div>
+    </fieldset>
   );
 }

@@ -3,18 +3,44 @@
 
 # One-time setup: install Node dependencies.
 # Usage:  .\scripts\setup.ps1
+param(
+    [switch]$IfNeeded
+)
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $node) {
-    Write-Warning "Node.js is not installed. Get it from https://nodejs.org (LTS) and re-run."
-    return
+    throw "Node.js is not installed. Get it from https://nodejs.org (LTS) and re-run."
+}
+
+# npm updates this file after a successful install. A package or lockfile
+# change must also refresh an existing node_modules directory.
+$installedLock = Join-Path $root "node_modules/.package-lock.json"
+if ($IfNeeded -and (Test-Path -LiteralPath $installedLock -PathType Leaf)) {
+    $installedAt = (Get-Item -LiteralPath $installedLock).LastWriteTimeUtc
+    $needsInstall = $false
+    foreach ($name in @("package.json", "package-lock.json")) {
+        $inputPath = Join-Path $root $name
+        if ((Test-Path -LiteralPath $inputPath) -and
+            (Get-Item -LiteralPath $inputPath).LastWriteTimeUtc -gt $installedAt) {
+            $needsInstall = $true
+        }
+    }
+    if (-not $needsInstall) { return }
 }
 Write-Host "Installing dependencies..." -ForegroundColor Cyan
-Push-Location $root
+Push-Location -LiteralPath $root
 try {
-    npm install
+    if (Test-Path -LiteralPath (Join-Path $root "package-lock.json")) {
+        npm ci
+    } else {
+        npm install
+    }
+    if ($LASTEXITCODE -ne 0) {
+        throw "Dependency installation failed (exit code $LASTEXITCODE)."
+    }
 } finally {
     Pop-Location
 }

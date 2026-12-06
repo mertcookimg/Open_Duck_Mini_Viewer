@@ -37,6 +37,23 @@ export interface Odom {
   yaw_deg: number;
 }
 
+/** MuJoCo world coordinates: metres, Z up; quaternion is [w, x, y, z]. */
+export interface BasePose {
+  position: [number, number, number];
+  quaternion: [number, number, number, number];
+}
+
+export interface SimulationStatus {
+  state: "loading" | "paused" | "running" | "error";
+  /** All controllers advance physics; only policy control runs ONNX inference. */
+  controller?: "policy" | "motion" | "pose";
+  inferenceCount?: number;
+  message?: string;
+  realTimeFactor: number;
+  inferenceMs: number;
+  simTime: number;
+}
+
 export interface Telemetry {
   t: number;
   mode: RobotMode;
@@ -47,8 +64,15 @@ export interface Telemetry {
   feet?: [boolean, boolean] | null;
   /** Name of the motion currently driving the pose, if any. */
   motion?: string | null;
-  /** Where the robot has walked to. Additive — old viewers ignore it. */
+  /** Active physical pose targets in degrees; null releases the pose editor. */
+  poseOverrides?: Record<string, number> | null;
+  /** Robot position and heading in the world frame. */
   odom?: Odom | null;
+  basePose?: BasePose | null;
+  /** Optional full root pose from baked animation curves, without physics. */
+  animationPose?: BasePose | null;
+  footPositions?: [[number, number, number], [number, number, number]] | null;
+  simulation?: SimulationStatus;
 }
 
 export interface JointConfig {
@@ -60,6 +84,9 @@ export interface JointConfig {
 }
 
 export type Command =
+  | { kind: "simulation_pause"; paused: boolean }
+  | { kind: "simulation_reset" }
+  | { kind: "pose_override"; overrides: Record<string, number> | null }
   | { kind: "velocity"; vx: number; vy: number; wz: number }
   | { kind: "motion"; name: "stand" | "home" | "bow" | "wave" | "headbang" | "dance" }
   // Gaze target in the robot's frame; null releases the gaze and lets the

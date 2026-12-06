@@ -1,0 +1,499 @@
+{
+  "schemaVersion": 1,
+  "description": "Original license documents for locked npm runtime dependencies, runtime-bearing build helpers, and native runtime notices. Text line endings are normalized to LF. Third-party license terms remain unchanged.",
+  "packages": [
+    {
+      "name": "@mujoco/mujoco",
+      "version": "3.10.0",
+      "license": "Apache-2.0",
+      "documents": [
+        {
+          "file": "licenses/mujoco-3.10.0-LICENSE",
+          "sourceUrl": "https://files.pythonhosted.org/packages/57/ed/9b8df6c801fa25542d4c2dc417063611474a070c4bef52e896fa57726d94/mujoco-3.10.0-cp310-cp310-macosx_10_16_x86_64.whl",
+          "revision": "mujoco@3.10.0",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "sourcePath": "mujoco-3.10.0.dist-info/licenses/LICENSE",
+          "sourceArchiveSha256": "c1c9dfb4ba3f1ef14b70968e9cd41b14fa1877f9697369953a471aa17324f443"
+        },
+        {
+          "file": "licenses/mujoco-3.10.0-LICENSES_THIRD_PARTY.md",
+          "sourceUrl": "https://files.pythonhosted.org/packages/57/ed/9b8df6c801fa25542d4c2dc417063611474a070c4bef52e896fa57726d94/mujoco-3.10.0-cp310-cp310-macosx_10_16_x86_64.whl",
+          "revision": "mujoco@3.10.0",
+          "sha256": "aec5167579b94d6926340175b4f764b5159f4933657556d89bbfb8238d3b3eb8",
+          "sourcePath": "mujoco-3.10.0.dist-info/licenses/LICENSES_THIRD_PARTY.md",
+          "sourceArchiveSha256": "c1c9dfb4ba3f1ef14b70968e9cd41b14fa1877f9697369953a471aa17324f443"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/LICENSE",
+          "revision": "4.0.10",
+          "sourcePath": "LICENSE",
+          "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-AUTHORS",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/AUTHORS",
+          "revision": "4.0.10",
+          "sourcePath": "AUTHORS",
+          "sha256": "56f7df65203d4858dac19cafe3a84a8c49abaff56b67d32d2d463d5fef6e440b"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-system-lib-libc-musl-COPYRIGHT",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/system/lib/libc/musl/COPYRIGHT",
+          "revision": "4.0.10",
+          "sourcePath": "system/lib/libc/musl/COPYRIGHT",
+          "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-system-lib-libcxx-LICENSE.TXT",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/system/lib/libcxx/LICENSE.TXT",
+          "revision": "4.0.10",
+          "sourcePath": "system/lib/libcxx/LICENSE.TXT",
+          "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-system-lib-libcxxabi-LICENSE.TXT",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/system/lib/libcxxabi/LICENSE.TXT",
+          "revision": "4.0.10",
+          "sourcePath": "system/lib/libcxxabi/LICENSE.TXT",
+          "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-system-lib-compiler-rt-LICENSE.TXT",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/system/lib/compiler-rt/LICENSE.TXT",
+          "revision": "4.0.10",
+          "sourcePath": "system/lib/compiler-rt/LICENSE.TXT",
+          "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-system-lib-libunwind-LICENSE.TXT",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/system/lib/libunwind/LICENSE.TXT",
+          "revision": "4.0.10",
+          "sourcePath": "system/lib/libunwind/LICENSE.TXT",
+          "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-system-lib-llvm-libc-LICENSE.TXT",
+          "sourceUrl": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.10/system/lib/llvm-libc/LICENSE.TXT",
+          "revision": "4.0.10",
+          "sourcePath": "system/lib/llvm-libc/LICENSE.TXT",
+          "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47"
+        },
+        {
+          "file": "licenses/emscripten-4.0.10-libc-notices.txt",
+          "sourceUrl": "https://github.com/emscripten-core/emscripten/tree/4.0.10/system/lib",
+          "revision": "4.0.10",
+          "sha256": "50260566cf91151c916b3287e0c43d741d97395b46bf0f5d20973b57948f1b33",
+          "note": "Exact distinct copyright/permission comment blocks from compiled libc, embind and pthread source files listed in the installed @mujoco/mujoco 3.10.0 WASM source map; source URLs are included with each block."
+        }
+      ],
+      "noticeScope": "License and complete native third-party notices from the official same-version distribution; notices may include components not used by the browser build."
+    },
+    {
+      "name": "@protobufjs/aspromise",
+      "version": "1.1.2",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-aspromise-1.1.2-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/aspromise/-/aspromise-1.1.2.tgz",
+          "revision": "npm:@protobufjs/aspromise@1.1.2",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/base64",
+      "version": "1.1.2",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-base64-1.1.2-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/base64/-/base64-1.1.2.tgz",
+          "revision": "npm:@protobufjs/base64@1.1.2",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/codegen",
+      "version": "2.0.5",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-codegen-2.0.5-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/codegen/-/codegen-2.0.5.tgz",
+          "revision": "npm:@protobufjs/codegen@2.0.5",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/eventemitter",
+      "version": "1.1.1",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-eventemitter-1.1.1-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/eventemitter/-/eventemitter-1.1.1.tgz",
+          "revision": "npm:@protobufjs/eventemitter@1.1.1",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/fetch",
+      "version": "1.1.1",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-fetch-1.1.1-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/fetch/-/fetch-1.1.1.tgz",
+          "revision": "npm:@protobufjs/fetch@1.1.1",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/float",
+      "version": "1.0.2",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-float-1.0.2-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/float/-/float-1.0.2.tgz",
+          "revision": "npm:@protobufjs/float@1.0.2",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/path",
+      "version": "1.1.2",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-path-1.1.2-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/path/-/path-1.1.2.tgz",
+          "revision": "npm:@protobufjs/path@1.1.2",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/pool",
+      "version": "1.1.0",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-pool-1.1.0-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/pool/-/pool-1.1.0.tgz",
+          "revision": "npm:@protobufjs/pool@1.1.0",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@protobufjs/utf8",
+      "version": "1.1.2",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-utf8-1.1.2-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@protobufjs/utf8/-/utf8-1.1.2.tgz",
+          "revision": "npm:@protobufjs/utf8@1.1.2",
+          "sha256": "1033ec013241782ef9264400da6635b26b7a14674d9601c6c767be84ad778af4",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@types/node",
+      "version": "26.6.11",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/types-node-26.6.11-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/@types/node/-/node-26.6.11.tgz",
+          "revision": "npm:@types/node@26.6.11",
+          "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "flatbuffers",
+      "version": "25.9.23",
+      "license": "Apache-2.0",
+      "documents": [
+        {
+          "file": "licenses/flatbuffers-25.9.23-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/flatbuffers/-/flatbuffers-25.9.23.tgz",
+          "revision": "npm:flatbuffers@25.9.23",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "guid-typescript",
+      "version": "1.0.9",
+      "license": "ISC",
+      "documents": [
+        {
+          "file": "licenses/guid-typescript-1.0.9-package.json",
+          "sourceUrl": "https://registry.npmjs.org/guid-typescript/-/guid-typescript-1.0.9.tgz",
+          "revision": "npm:guid-typescript@1.0.9",
+          "sha256": "345c6b0f9d5d3405775ef9c320653a14a098b32f0678bd56a5b992f37023466c",
+          "note": "Exact published package metadata, including the author and ISC license declaration; source path package/package.json."
+        },
+        {
+          "file": "licenses/ISC-canonical.txt",
+          "sourceUrl": "https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/ISC.txt",
+          "revision": "v3.27.0",
+          "sha256": "f2ec607f67bb0dd3053b49835b02110d5cd0f8eb6da3aac4dc0b142a6b299be9",
+          "note": "Canonical ISC license text supplied by SPDX. The copyright holders named in this canonical text are not identified as guid-typescript authors; its published author and license declaration are reproduced in the separate package metadata document."
+        }
+      ],
+      "noticeScope": "Conservative inventory entry for the published ONNX Web dependency graph; this package is used by its separate WebGL backend, not the wasm entry point imported by the viewer."
+    },
+    {
+      "name": "js-tokens",
+      "version": "4.0.0",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/js-tokens-4.0.0-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/js-tokens/-/js-tokens-4.0.0.tgz",
+          "revision": "npm:js-tokens@4.0.0",
+          "sha256": "2213d91c606205c71eb051a199478cdc2adde945893404d7f1421436dd6d5cc1",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "long",
+      "version": "5.3.2",
+      "license": "Apache-2.0",
+      "documents": [
+        {
+          "file": "licenses/long-5.3.2-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/long/-/long-5.3.2.tgz",
+          "revision": "npm:long@5.3.2",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "loose-envify",
+      "version": "1.4.0",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/loose-envify-1.4.0-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/loose-envify/-/loose-envify-1.4.0.tgz",
+          "revision": "npm:loose-envify@1.4.0",
+          "sha256": "4eb7543b08d955a6d23fcc224601d43ff566e775be918805e26210d7f6eb4893",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "onnxruntime-common",
+      "version": "1.31.1",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/onnxruntime-1.31.1-LICENSE",
+          "sourceUrl": "https://files.pythonhosted.org/packages/c4/c6/1995e04cc964c6abac426f59525b41c31f766c9392cabfb1e67c51718823/onnxruntime-1.31.1-cp311-cp311-win_arm64.whl",
+          "revision": "onnxruntime@1.31.1",
+          "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+          "sourcePath": "onnxruntime/LICENSE",
+          "sourceArchiveSha256": "93800007a7023b3ab26ad72e6463d0d57d84ead49a2f6341954d91438e046bc0"
+        },
+        {
+          "file": "licenses/onnxruntime-1.31.1-ThirdPartyNotices.txt",
+          "sourceUrl": "https://files.pythonhosted.org/packages/c4/c6/1995e04cc964c6abac426f59525b41c31f766c9392cabfb1e67c51718823/onnxruntime-1.31.1-cp311-cp311-win_arm64.whl",
+          "revision": "onnxruntime@1.31.1",
+          "sha256": "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3",
+          "sourcePath": "onnxruntime/ThirdPartyNotices.txt",
+          "sourceArchiveSha256": "93800007a7023b3ab26ad72e6463d0d57d84ead49a2f6341954d91438e046bc0"
+        }
+      ],
+      "noticeScope": "License and complete native third-party notices from the official same-version distribution; notices may include components not used by the browser build."
+    },
+    {
+      "name": "onnxruntime-web",
+      "version": "1.31.1",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/onnxruntime-1.31.1-LICENSE",
+          "sourceUrl": "https://files.pythonhosted.org/packages/c4/c6/1995e04cc964c6abac426f59525b41c31f766c9392cabfb1e67c51718823/onnxruntime-1.31.1-cp311-cp311-win_arm64.whl",
+          "revision": "onnxruntime@1.31.1",
+          "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+          "sourcePath": "onnxruntime/LICENSE",
+          "sourceArchiveSha256": "93800007a7023b3ab26ad72e6463d0d57d84ead49a2f6341954d91438e046bc0"
+        },
+        {
+          "file": "licenses/onnxruntime-1.31.1-ThirdPartyNotices.txt",
+          "sourceUrl": "https://files.pythonhosted.org/packages/c4/c6/1995e04cc964c6abac426f59525b41c31f766c9392cabfb1e67c51718823/onnxruntime-1.31.1-cp311-cp311-win_arm64.whl",
+          "revision": "onnxruntime@1.31.1",
+          "sha256": "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3",
+          "sourcePath": "onnxruntime/ThirdPartyNotices.txt",
+          "sourceArchiveSha256": "93800007a7023b3ab26ad72e6463d0d57d84ead49a2f6341954d91438e046bc0"
+        }
+      ],
+      "noticeScope": "License and complete native third-party notices from the official same-version distribution; notices may include components not used by the browser build."
+    },
+    {
+      "name": "platform",
+      "version": "1.3.6",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/platform-1.3.6-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/platform/-/platform-1.3.6.tgz",
+          "revision": "npm:platform@1.3.6",
+          "sha256": "4a161ebed4f1ef933e16ccfa00d86c718703f5d015a9987ea7ce1bb72a43cd22",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "protobufjs",
+      "version": "7.6.6",
+      "license": "BSD-3-Clause",
+      "documents": [
+        {
+          "file": "licenses/protobufjs-7.6.6-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/protobufjs/-/protobufjs-7.6.6.tgz",
+          "revision": "npm:protobufjs@7.6.6",
+          "sha256": "49d6a1c9a623784c61c6cb70f773f3457faceb1914a13c8560a9823b7631950c",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "react",
+      "version": "18.3.1",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/react-18.3.1-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/react/-/react-18.3.1.tgz",
+          "revision": "npm:react@18.3.1",
+          "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "react-dom",
+      "version": "18.3.1",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/react-dom-18.3.1-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/react-dom/-/react-dom-18.3.1.tgz",
+          "revision": "npm:react-dom@18.3.1",
+          "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "scheduler",
+      "version": "0.23.2",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/scheduler-0.23.2-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/scheduler/-/scheduler-0.23.2.tgz",
+          "revision": "npm:scheduler@0.23.2",
+          "sha256": "52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "tailwindcss",
+      "version": "4.3.3",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/tailwindcss-4.3.3-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/tailwindcss/-/tailwindcss-4.3.3.tgz",
+          "revision": "npm:tailwindcss@4.3.3",
+          "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "three",
+      "version": "0.169.0",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/three-0.169.0-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/three/-/three-0.169.0.tgz",
+          "revision": "npm:three@0.169.0",
+          "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "undici-types",
+      "version": "8.9.0",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/undici-types-8.9.0-LICENSE",
+          "sourceUrl": "https://registry.npmjs.org/undici-types/-/undici-types-8.9.0.tgz",
+          "revision": "npm:undici-types@8.9.0",
+          "sha256": "a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27",
+          "sourcePath": "package/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "urdf-loader",
+      "version": "0.12.7",
+      "license": "Apache-2.0",
+      "documents": [
+        {
+          "file": "licenses/urdf-loader-0.12.7-LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/gkjohnson/urdf-loaders/a8957b5c0bb1348dc76e22d444d8fa7b3ff74873/LICENSE",
+          "revision": "a8957b5c0bb1348dc76e22d444d8fa7b3ff74873",
+          "sha256": "12ab00e5637ce70e16be1f6693dfa5f9b7a4fe0f5f976a0329477d0c32d53e86",
+          "sourcePath": "LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "vite",
+      "version": "8.3.5",
+      "license": "MIT",
+      "documents": [
+        {
+          "file": "licenses/vite-8.3.5-LICENSE.md",
+          "sourceUrl": "https://registry.npmjs.org/vite/-/vite-8.3.5.tgz",
+          "revision": "npm:vite@8.3.5",
+          "sha256": "a22152baa1aef74402443008e767e7c689a524c0909d19b0431d97f5ab066a13",
+          "sourcePath": "package/LICENSE.md"
+        }
+      ]
+    }
+  ]
+}

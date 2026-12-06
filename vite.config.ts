@@ -12,6 +12,9 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: "./",
+  // Discover the lazy worker dependencies before the first click so Vite's
+  // development optimizer does not reload the page during model loading.
+  optimizeDeps: { include: ["@mujoco/mujoco", "onnxruntime-web/wasm"] },
   server: {
     port: 5173,
   },

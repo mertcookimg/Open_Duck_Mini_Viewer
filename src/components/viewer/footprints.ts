@@ -75,6 +75,16 @@ export class FootprintTrail {
     }
   }
 
+  /** Keep rendering until the last decal has been hidden by update(). */
+  hasVisiblePrints(): boolean {
+    return this.prints.some((print) => print.mesh.visible);
+  }
+
+  clear(): void {
+    for (const p of this.prints) p.mesh.visible = false;
+    this.cursor = 0;
+  }
+
   dispose(): void {
     this.group.parent?.remove(this.group);
     this.geom.dispose();

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Command, JointConfig } from "../types";
-import { robot } from "./Robot";
+import { robot } from "./backend";
 import { JOINTS } from "./joints";
 
 export async function sendCommand(cmd: Command): Promise<void> {

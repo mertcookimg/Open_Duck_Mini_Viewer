@@ -25,13 +25,17 @@ Delete any sections that don't apply.
 
 ## How was this tested?
 
+- [ ] `npm run format:check` passes
 - [ ] `npm run typecheck` passes
-- [ ] `npm run build` succeeds
+- [ ] `npm test` passes
+- [ ] `npm run test:browser` passes for affected interactions
+- [ ] `npm run test:pages` builds and passes with the Pages subpath
 - [ ] Exercised manually in the browser:
   - [ ] Joystick / WASD driving
-  - [ ] Motion buttons (`home`, `stand`, `bow`, `wave`, `headbang`)
-  - [ ] Pose editor sliders
+  - [ ] Motion buttons (`home`, `stand`, `bow`, `wave`, `headbang`, `dance`)
+  - [ ] Pose editor sliders, Look, and Center
   - [ ] 3D viewer modes (solid / transparent / wireframe / X-ray, explode)
+  - [ ] Animation / Physics Simulation switching and pause / E-stop / reset
   - [ ] Other (describe):
 
 ## Notes for reviewers

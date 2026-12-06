@@ -1,7 +1,7 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 
 interface Props {
   size?: number;
@@ -21,7 +21,7 @@ interface Props {
 export function Joystick({ size = 160, onChange, label, value, disabled = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x: 0, y: 0 });
-  const dragging = useRef(false);
+  const activePointer = useRef<number | null>(null);
 
   const radius = size / 2;
   const knobR = size * 0.18;
@@ -37,9 +37,9 @@ export function Joystick({ size = 160, onChange, label, value, disabled = false 
     setPos(next);
     onChangeRef.current(next.x, next.y);
   };
-  const release = () => {
-    if (!dragging.current) return;
-    dragging.current = false;
+  const release = (event: PointerEvent<HTMLDivElement>) => {
+    if (activePointer.current !== event.pointerId) return;
+    activePointer.current = null;
     emit({ x: 0, y: 0 });
   };
 
@@ -47,7 +47,7 @@ export function Joystick({ size = 160, onChange, label, value, disabled = false 
   // pointerup — centre the stick so the robot doesn't keep walking.
   useEffect(
     () => () => {
-      if (dragging.current) onChangeRef.current(0, 0);
+      if (activePointer.current !== null) onChangeRef.current(0, 0);
     },
     [],
   );
@@ -68,7 +68,7 @@ export function Joystick({ size = 160, onChange, label, value, disabled = false 
   // While idle, mirror the external value (clamped to the unit circle so a
   // W+A diagonal doesn't push the knob outside the well).
   let shown = pos;
-  if (!dragging.current && value) {
+  if (activePointer.current === null && value) {
     const mag = Math.hypot(value.x, value.y);
     const s = mag > 1 ? 1 / mag : 1;
     shown = { x: value.x * s, y: value.y * s };
@@ -84,15 +84,18 @@ export function Joystick({ size = 160, onChange, label, value, disabled = false 
         }`}
         style={{ width: size, height: size }}
         onPointerDown={(e) => {
-          dragging.current = true;
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+          if (disabled || e.button !== 0 || activePointer.current !== null) return;
+          activePointer.current = e.pointerId;
+          e.currentTarget.setPointerCapture(e.pointerId);
           updateFromEvent(e.clientX, e.clientY);
         }}
         onPointerMove={(e) => {
-          if (dragging.current) updateFromEvent(e.clientX, e.clientY);
+          if (!disabled && activePointer.current === e.pointerId)
+            updateFromEvent(e.clientX, e.clientY);
         }}
         onPointerUp={release}
         onPointerCancel={release}
+        onLostPointerCapture={release}
       >
         <div className="absolute inset-1/2 w-px h-full -translate-x-1/2 -translate-y-1/2 bg-slate-700" />
         <div className="absolute inset-1/2 h-px w-full -translate-x-1/2 -translate-y-1/2 bg-slate-700" />
@@ -103,7 +106,7 @@ export function Joystick({ size = 160, onChange, label, value, disabled = false 
             height: knobR * 2,
             left: radius + shown.x * (radius - knobR) - knobR,
             top: radius - shown.y * (radius - knobR) - knobR,
-            transition: dragging.current ? "none" : "all 0.15s ease-out",
+            transition: activePointer.current !== null ? "none" : "all 0.15s ease-out",
           }}
         />
       </div>

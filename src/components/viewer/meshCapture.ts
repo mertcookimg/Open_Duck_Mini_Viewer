@@ -6,11 +6,11 @@ import type { URDFRobot } from "urdf-loader";
 import type { MeshInfo } from "./types";
 
 function isCadMesh(obj: THREE.Object3D): boolean {
-  if (!(obj as { geometry?: unknown }).geometry) return false;
-  if (!(obj as { material?: unknown }).material) return false;
+  // Helpers also expose geometry/material. AxesHelper even has its own type
+  // string, and its wide line raycast can hit far outside the visible robot.
+  if (!(obj as THREE.Mesh).isMesh) return false;
   const parentType = (obj.parent as { type?: string } | null)?.type;
   if (parentType === "ArrowHelper" || parentType === "AxesHelper") return false;
-  if (obj.type === "Line" || obj.type === "LineSegments") return false;
   return true;
 }
 

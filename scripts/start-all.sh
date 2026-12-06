@@ -19,10 +19,7 @@ done
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [[ ! -d "$root/node_modules" ]]; then
-  echo "First-time setup needed..."
-  "$root/scripts/setup.sh"
-fi
+"$root/scripts/setup.sh" --if-needed
 
 open_url() {
   case "$OSTYPE" in
@@ -41,7 +38,7 @@ cleanup() {
 trap cleanup INT TERM EXIT
 
 echo "Starting Vite on http://localhost:5173"
-( cd "$root" && npm run dev ) &
+( cd "$root" && npm run dev -- --port 5173 --strictPort ) &
 vite_pid=$!
 
 if [[ "$open_browser" == "true" ]]; then
@@ -56,4 +53,4 @@ fi
 
 echo
 echo "Running. Ctrl+C to stop."
-wait
+wait "$vite_pid"

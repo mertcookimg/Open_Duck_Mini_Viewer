@@ -5,11 +5,20 @@ dist/
 # Dependencies
 node_modules/
 
+# Preserve original third-party license text and generated notice bundles
+third_party/licenses/
+public/licenses/
+
 # Lockfiles (managed by npm)
 package-lock.json
 
 # Bundled third-party assets (URDF / STL / upstream LICENSE & NOTICE)
 public/assets/
+public/simulation/open-duck-v2/assets/
+public/simulation/open-duck-v2/robot.xml
+public/simulation/open-duck-v2/scene.xml
+test-results/
+playwright-report/
 
 # TypeScript build cache
 *.tsbuildinfo

@@ -6,21 +6,14 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
-Push-Location $root
+& (Join-Path $PSScriptRoot "setup.ps1") -IfNeeded
+Push-Location -LiteralPath $root
 try {
-    $needsInstall = $false
-    if (-not (Test-Path "node_modules")) {
-        $needsInstall = $true
-    } else {
-        $pkg = (Get-Item "package.json").LastWriteTime
-        $mod = (Get-Item "node_modules").LastWriteTime
-        if ($pkg -gt $mod) { $needsInstall = $true }
+    # Quote the separator so PowerShell forwards it to npm.ps1.
+    npm run dev '--' --port 5173 --strictPort
+    if ($LASTEXITCODE -ne 0) {
+        throw "The dev server stopped with exit code $LASTEXITCODE."
     }
-    if ($needsInstall) {
-        Write-Host "Installing / updating dependencies..." -ForegroundColor Cyan
-        npm install
-    }
-    npm run dev
 } finally {
     Pop-Location
 }

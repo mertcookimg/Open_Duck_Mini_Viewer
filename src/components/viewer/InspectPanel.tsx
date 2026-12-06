@@ -14,6 +14,8 @@ interface Props {
   setLockPose: Dispatch<SetStateAction<boolean>>;
   animate: boolean;
   setAnimate: Dispatch<SetStateAction<boolean>>;
+  /** Physical state continues underneath the presentation-only inspection. */
+  physicsMode?: boolean;
 }
 
 const MODES: InspectMode[] = ["solid", "transparent", "wireframe", "xray"];
@@ -28,6 +30,7 @@ export function InspectPanel({
   setLockPose,
   animate,
   setAnimate,
+  physicsMode = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const row = "flex items-center gap-1.5 cursor-pointer select-none";
@@ -50,6 +53,7 @@ export function InspectPanel({
       {open && (
         <>
           <select
+            aria-label="Rendering style"
             value={viewMode}
             onChange={(e) => setViewMode(e.target.value as InspectMode)}
             className="bg-slate-800 rounded px-1.5 py-1 text-xs"
@@ -67,6 +71,7 @@ export function InspectPanel({
             </div>
             <input
               type="range"
+              aria-label="Explode"
               min={0}
               max={1}
               step={0.01}
@@ -92,6 +97,11 @@ export function InspectPanel({
             />
             Lock pose while exploded
           </label>
+          {physicsMode && (
+            <p className="text-[10px] text-slate-400">
+              Explode and pose lock change the view only. Simulation keeps running unless paused.
+            </p>
+          )}
         </>
       )}
     </div>

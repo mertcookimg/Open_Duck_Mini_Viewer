@@ -1,7 +1,7 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { HOME_POSE } from "./joints";
+import { HOME_POSE } from "./joints.ts";
 
 export interface Keyframe {
   t: number; // seconds since motion start

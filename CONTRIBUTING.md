@@ -31,17 +31,66 @@ http://localhost:5173 with hot reload.
 - Keep edits focused — one logical change per PR.
 - See the [Want to extend it?](README.md#want-to-extend-it) table in the
   README for common edits.
+- Read [Architecture](docs/architecture.md) before changing command handling,
+  controller transitions, or the renderer's coordinate transforms.
 
 ## 4. Verify before pushing
 
 ```bash
-npm run typecheck     # TypeScript must pass
-npm run build         # production build must succeed
+npm run format:check  # repository formatting
+npm run typecheck     # TypeScript checks
+npm test              # control, gait, and coordinate regression tests
+npm run test:browser  # browser interactions and native policy parity
+npm run test:pages    # production build and static Pages subpath checks
+npm run test:compat   # production Firefox and WebKit smoke tests
+python -B tests/test_gait_commands.py # dependency-free exporter contract (Python 3.12+)
 ```
 
+The browser suites use installed Google Chrome on Windows and Playwright Chromium
+elsewhere. Run `npx playwright install chromium` if Chromium is missing. Linux CI
+uses `npx playwright install --with-deps chromium` for system dependencies too.
+For `npm run test:compat`, install the additional engines first:
+
+```bash
+npx playwright install firefox webkit
+```
+
+CI runs the full Chromium suites, these Firefox/WebKit smoke tests, and Windows
+type checks and unit tests (including PowerShell startup checks). Pages deployment
+requires all three jobs to pass. WebKit coverage checks the browser engine; it
+does not replace testing on physical iPhones or Safari on macOS.
+
+Run browser suites sequentially because they share `test-results/`. Finish source
+edits before running against Vite: hot reload can interrupt an in-progress test.
+
+`npm run test:pages` and `npm run test:compat` build `dist/` before serving it at the
+same project subpath as GitHub Pages. `npm run build` is also available as a
+standalone build check.
+
 If your change is visual or interactive, exercise it in the browser
-(joystick, motions, pose editor, viewer modes) and verify nothing else
-regressed.
+(joystick, motions, pose editor, Look, paint, viewer modes) in both robot modes.
+Include a regression test for a reproducible bug. Changes to the learned control
+pipeline should keep the native/browser parity check passing; update fixtures
+only when an intentional model or contract change explains the difference.
+
+The optional Python reference and gait exporter are documented in the README's
+[native reference section](README.md#native-references-and-gait-data). Python is not needed
+for the app or browser tests. The exporter command-contract test uses only the
+Python standard library and does not run physics or regenerate assets.
+When replacing model assets, keep their source revision, hashes, and notices
+with them. `npm test` verifies every bundled runtime asset against the manifest's
+SHA-256 records and checks the recorded gait's command scale and policy identity.
+
+When updating runtime dependencies, update their original license documents and
+source metadata in `third_party/`, including notices for dependencies bundled
+inside WASM. Run `npm run licenses:generate` and `npm run licenses:check` to keep
+`public/licenses/THIRD-PARTY-NOTICES.txt` synchronized. The build generates this
+file before copying it into `dist/`. Keep the viewer's Apache-2.0 license separate
+from third-party terms, preserve upstream attribution, and record changes to
+redistributed files in those files as well as their notices.
+
+Do not commit generated reports,
+`node_modules/`, `dist/`, or local environment files.
 
 ## 5. Open a Pull Request
 
@@ -49,8 +98,8 @@ regressed.
 - In the PR description, explain **what** changed and **why**, and
   attach a screenshot or short clip for any UI change.
 - Reference the related issue (`Closes #123`) if there is one.
-- The GitHub Pages deploy workflow runs on merge to `main`; PR builds
-  do not auto-deploy.
+- The GitHub Pages workflow deploys the tested build after checks pass on
+  `main`; PR builds do not deploy.
 
 ## Reporting bugs / requesting features
 

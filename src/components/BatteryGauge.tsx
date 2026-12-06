@@ -11,6 +11,12 @@ interface Props {
 export function BatteryGauge({ battery, system }: Props) {
   return (
     <div className="bg-slate-900 rounded-lg p-3 space-y-3">
+      {!battery && !system && (
+        <div className="text-xs text-slate-500">
+          <div className="uppercase text-slate-400 mb-2">Battery & system</div>
+          Battery, CPU, memory, and temperature readings are unavailable in this simulation.
+        </div>
+      )}
       {battery ? <BatterySection battery={battery} /> : null}
       {system ? <SystemSection system={system} /> : null}
     </div>

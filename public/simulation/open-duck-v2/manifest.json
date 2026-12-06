@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "id": "open-duck-mini-v2-best-walk-2",
+  "modelFile": "policy.onnx",
+  "sceneFile": "scene.xml",
+  "files": [
+    "scene.xml",
+    "robot.xml",
+    "assets/antenna.stl",
+    "assets/body_back.stl",
+    "assets/body_front.stl",
+    "assets/body_middle_bottom.stl",
+    "assets/body_middle_top.stl",
+    "assets/foot_bottom_pla.stl",
+    "assets/foot_bottom_tpu.stl",
+    "assets/foot_side.stl",
+    "assets/foot_top.stl",
+    "assets/head.stl",
+    "assets/head_bot_sheet.stl",
+    "assets/head_pitch_to_yaw.stl",
+    "assets/head_yaw_to_roll.stl",
+    "assets/left_antenna_holder.stl",
+    "assets/left_cache.stl",
+    "assets/left_knee_to_ankle_left_sheet.stl",
+    "assets/left_knee_to_ankle_right_sheet.stl",
+    "assets/left_roll_to_pitch.stl",
+    "assets/leg_spacer.stl",
+    "assets/neck_left_sheet.stl",
+    "assets/neck_right_sheet.stl",
+    "assets/right_antenna_holder.stl",
+    "assets/right_cache.stl",
+    "assets/right_roll_to_pitch.stl",
+    "assets/roll_motor_bottom.stl",
+    "assets/roll_motor_top.stl",
+    "assets/trunk_bottom.stl",
+    "assets/trunk_top.stl"
+  ],
+  "jointNames": [
+    "left_hip_yaw",
+    "left_hip_roll",
+    "left_hip_pitch",
+    "left_knee",
+    "left_ankle",
+    "neck_pitch",
+    "head_pitch",
+    "head_yaw",
+    "head_roll",
+    "right_hip_yaw",
+    "right_hip_roll",
+    "right_hip_pitch",
+    "right_knee",
+    "right_ankle"
+  ],
+  "timestep": 0.002,
+  "decimation": 10,
+  "actionScale": 0.25,
+  "jointVelocityScale": 0.05,
+  "accelerometerBias": [1.3, 0, 0],
+  "phasePeriod": 27,
+  "maxMotorVelocity": 5.24,
+  "commandLimits": [0.15, 0.2, 1],
+  "observationSize": 101,
+  "inputName": "obs",
+  "outputName": "continuous_actions",
+  "initialQpos": [
+    0.0, 0.0, 0.15, 1.0, 0.0, 0.0, 0.0, 0.002, 0.053, -0.63, 1.368, -0.784, 0.0, 0.0, 0.0, 0.0,
+    -0.003, -0.065, 0.635, 1.379, -0.796
+  ],
+  "defaultTargets": [
+    0.002, 0.053, -0.63, 1.368, -0.784, 0.0, 0.0, 0.0, 0.0, -0.003, -0.065, 0.635, 1.379, -0.796
+  ],
+  "gyroSensor": "gyro",
+  "accelerometerSensor": "accelerometer",
+  "footBodies": ["foot_assembly", "foot_assembly_2"],
+  "floorBody": "floor",
+  "rootBody": "base",
+  "source": {
+    "policy": {
+      "repository": "https://github.com/apirrone/Open_Duck_Mini",
+      "commit": "b23317a485b3cec7d8417f352478778b3475173c",
+      "path": "BEST_WALK_ONNX_2.onnx"
+    },
+    "simulation": {
+      "repository": "https://github.com/apirrone/Open_Duck_Playground",
+      "commit": "b9be205ac64488c23504ca42e5ec790337adeec3",
+      "scene": "playground/open_duck_mini_v2/xmls/scene_flat_terrain.xml",
+      "robot": "playground/open_duck_mini_v2/xmls/open_duck_mini_v2.xml",
+      "reference": "playground/open_duck_mini_v2/data/polynomial_coefficients.pkl"
+    },
+    "referencePeriod": {
+      "seconds": 0.54,
+      "fps": 50,
+      "steps": 27
+    }
+  },
+  "sha256": {
+    "policy.onnx": "3c606f9381a1710cc8fecdb7442787dcbfce3ee9bc02a6f1224774ab2b3a1067",
+    "scene.xml": "fffa4e95d41b735d5c5b21e5b71328b604290b6d8ce0789c50fa5308933a1c47",
+    "robot.xml": "89b573e08ff9f9b34d623a370e94799b44255fa3539c684be028e7fbd5ff17f8",
+    "assets/antenna.stl": "8d18ff3ed5dc5beb89c15b95fc886e4d57f5fd8f76969532fe83f679eb0f08e6",
+    "assets/body_back.stl": "7166e8ccd5aa659566bf84c659a36c33248740a18d1eb04b0e34904dde71e733",
+    "assets/body_front.stl": "5c98c85f91a979df57ecda622b64f35689efd2d076df0ca584186daf773cb47c",
+    "assets/body_middle_bottom.stl": "3f91cfeeffc197d39a5e11e26811825cbffdaedcc3eea0f4195d701f994eb203",
+    "assets/body_middle_top.stl": "0929c3d0c45b9b41273b1333655c467bec994f6489df5ea2c7c1298e4c4d7d39",
+    "assets/foot_bottom_pla.stl": "4290199f08b3e8eb4ecd4f07c32c4d77ecf82839396ccd7d6062eea96cef8e6d",
+    "assets/foot_bottom_tpu.stl": "dfa3c58757e1d838b462d225c2dbfbb517e8fc57e3c6a9979c4894c801386e8a",
+    "assets/foot_side.stl": "3d564b42ef9c2bae340fd0b06cfadfe905c713ff84ad40b21d4181128d225138",
+    "assets/foot_top.stl": "0712dd6aec2e6d6c821b8bfcd0ba71bf7c8017f63889de5f6847e62814624a40",
+    "assets/head.stl": "e81b30c44d10d93194091d5fbb65bd4ccb6bd4e9504c027344c247d2ffc6eaf4",
+    "assets/head_bot_sheet.stl": "39cdafc528646e1ca627b357e8f9886a9f51df3d53dcfd566d3b7979fd592953",
+    "assets/head_pitch_to_yaw.stl": "a45c8dc5fb75ec001fd1e94185db635c60aa68f163482395d6c55db4ac678238",
+    "assets/head_yaw_to_roll.stl": "3a94ac2824e94326565a3e07f8794c9246c90f78c119a4577835b9c70745557b",
+    "assets/left_antenna_holder.stl": "01536add58f330d36fd9c63c4a6caeb414a1d931a27e501f63567a0785f93d23",
+    "assets/left_cache.stl": "8b50aa42f2f34b1e99c0702e6d6d64ee1b0a7fa7e856d97558b2388310930f85",
+    "assets/left_knee_to_ankle_left_sheet.stl": "e69aff1a7baeedd18676348ea72d185229722f8b1348bb5b2ffcafc7de9715bf",
+    "assets/left_knee_to_ankle_right_sheet.stl": "2518ec33ff2b018304b80026603d3f88e8e41f27474b5f43f1f7e4b5e10c1461",
+    "assets/left_roll_to_pitch.stl": "1af14b0e3bef3298d20f3d5b985848aaf9dc69097c8b449c43fc63181ee01d66",
+    "assets/leg_spacer.stl": "4f23745dac3598daf9bf6089e3864a318d091a5613af8544aecf3e68d6a6772e",
+    "assets/neck_left_sheet.stl": "2dc8e910a537509a018191c4e2a0b535b78c4ff822b6d2cf39f34427c83e38a6",
+    "assets/neck_right_sheet.stl": "afd4c04b1081a0a68d92a017fabc16d093f1ddeed52a212b5e50585cc2bb928e",
+    "assets/right_antenna_holder.stl": "39604b35cbe5f0070371fc460e51f89b09c20a06c003bff9cf87f7685234648a",
+    "assets/right_cache.stl": "391a1477b223cea4bbea37a64d154188294093c677cc52f62880ec7f001f061e",
+    "assets/right_roll_to_pitch.stl": "22d3e6f5e0afd386bc0bf288077ae99f3822f82ea4c1e6e47bd36fdcc21d1599",
+    "assets/roll_motor_bottom.stl": "3dc60095901ac2332cfb798dcd53149c2e98abeb636637f6bd7e8b9757fa9ecf",
+    "assets/roll_motor_top.stl": "89872314b73e926dc1a37dc4d0d4756bf74e82316a8f207cb160924ec0372e62",
+    "assets/trunk_bottom.stl": "d2382a154ccb241911225a560cf49985d363d476699a9198eb4ad9d5bfbb5e36",
+    "assets/trunk_top.stl": "943a7c75a81ede71fc985ecc37ccd8efec05b9be604302e04af8c9fa3a516c16"
+  },
+  "runtime": {
+    "mujoco": "3.10.0",
+    "onnxruntime": "1.31.1"
+  },
+  "observationLayout": [
+    {
+      "name": "gyro",
+      "size": 3
+    },
+    {
+      "name": "accelerometerWithBias",
+      "size": 3
+    },
+    {
+      "name": "commands",
+      "size": 7
+    },
+    {
+      "name": "jointPositionMinusDefault",
+      "size": 14
+    },
+    {
+      "name": "jointVelocityScaled",
+      "size": 14
+    },
+    {
+      "name": "lastAction",
+      "size": 14
+    },
+    {
+      "name": "lastLastAction",
+      "size": 14
+    },
+    {
+      "name": "lastLastLastAction",
+      "size": 14
+    },
+    {
+      "name": "previousMotorTargets",
+      "size": 14
+    },
+    {
+      "name": "feetContacts",
+      "size": 2
+    },
+    {
+      "name": "phaseCosSin",
+      "size": 2
+    }
+  ]
+}

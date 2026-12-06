@@ -12,9 +12,19 @@ import { applyMaterialMode } from "./applyMaterialMode";
 import { applyColorOverrides } from "./applyColorOverrides";
 import { captureNewMeshes } from "./meshCapture";
 import { FootprintTrail } from "./footprints";
+import { applyPhysicsPose, type PhysicsPose } from "./physicsPose";
+import { lookAnglesInRobotFrame } from "./lookTarget";
+import { CameraFollow } from "./cameraFollow";
+import { applyCameraPreset } from "./cameraPreset";
+import { VisualFrameTracker } from "./visualFrame";
+import { createSceneDisposer } from "./sceneDisposal";
+import { alignUrdfToFloor, isFootVisualMesh, liftAnimationFeetAboveFloor } from "./floorAlignment";
 import { AxesPanel } from "./AxesPanel";
 import { InspectPanel } from "./InspectPanel";
 import { ViewControls } from "./ViewControls";
+import { Loading } from "../Loading";
+import { PaintTapTracker } from "./paintGesture";
+import { pickPaintHit } from "./paintPicking";
 
 interface Props {
   joints: JointState[];
@@ -23,12 +33,21 @@ interface Props {
   odom?: Odom | null;
   /** Foot-contact flags; rising edges stamp footprints while driving. */
   feet?: [boolean, boolean] | null;
+  /** Full physical floating-base pose, in MuJoCo's Z-up world frame. */
+  basePose?: PhysicsPose | null;
+  /** Lightweight gait's body pose, in the same frame; inspection can override it. */
+  animationPose?: PhysicsPose | null;
+  /** Actual left/right contact positions in that same world frame. */
+  footPositions?: [[number, number, number], [number, number, number]] | null;
+  /** A backwards jump identifies a simulation reset and clears its foot trail. */
+  simulationTime?: number;
   colorOverrides?: Record<string, string>;
   onLinkNames?: (names: string[]) => void;
   onLinkDefaults?: (defaults: Record<string, string>) => void;
   paintMode?: boolean;
   selectedLink?: string | null;
   onSelectLink?: (name: string | null) => void;
+  onHoverLink?: (name: string | null) => void;
   /** Gaze-follow: while true, pointer moves report a head look target. */
   lookMode?: boolean;
   onLook?: (target: { yaw_deg: number; pitch_deg: number }) => void;
@@ -51,12 +70,17 @@ export function DuckViewer({
   imu,
   odom,
   feet,
+  basePose,
+  animationPose,
+  footPositions,
+  simulationTime,
   colorOverrides,
   onLinkNames,
   onLinkDefaults,
   paintMode = false,
   selectedLink = null,
   onSelectLink,
+  onHoverLink,
   lookMode = false,
   onLook,
 }: Props) {
@@ -65,7 +89,16 @@ export function DuckViewer({
   const headRigRef = useRef<HeadRig | null>(null);
   const useSyntheticHeadRigRef = useRef(false);
   const tiltGroupRef = useRef<THREE.Group | null>(null);
-  const latestRef = useRef<Props>({ joints, imu });
+  const latestRef = useRef<Props>({
+    joints,
+    imu,
+    odom,
+    feet,
+    basePose,
+    animationPose,
+    footPositions,
+    simulationTime,
+  });
   const apiRef = useRef<ViewApi | null>(null);
   const worldAxesRef = useRef<THREE.Object3D | null>(null);
   const bodyAxesRef = useRef<THREE.Object3D | null>(null);
@@ -77,7 +110,9 @@ export function DuckViewer({
   const animateStartRef = useRef(0);
   const viewModeRef = useRef<InspectMode>("solid");
   const colorOverridesRef = useRef<Record<string, string>>({});
-  const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "unavailable">("loading");
+  const [renderAttempt, setRenderAttempt] = useState(0);
+  const invalidateRef = useRef<() => void>(() => {});
   const [axes, setAxes] = useState<AxesState>({ world: false, body: false, joint: false });
   const [explode, setExplode] = useState(0);
   const [viewMode, setViewMode] = useState<InspectMode>("solid");
@@ -90,6 +125,7 @@ export function DuckViewer({
   const selectedLinkRef = useRef<string | null>(selectedLink);
   const hoverLinkRef = useRef<string | null>(null);
   const onSelectLinkRef = useRef(onSelectLink);
+  const onHoverLinkRef = useRef(onHoverLink);
   const lookModeRef = useRef(lookMode);
   const onLookRef = useRef(onLook);
   const outlinesByLinkRef = useRef<Map<string, THREE.LineSegments[]>>(new Map());
@@ -105,6 +141,9 @@ export function DuckViewer({
     onSelectLinkRef.current = onSelectLink;
   }, [onSelectLink]);
   useEffect(() => {
+    onHoverLinkRef.current = onHoverLink;
+  }, [onHoverLink]);
+  useEffect(() => {
     lookModeRef.current = lookMode;
   }, [lookMode]);
   useEffect(() => {
@@ -112,16 +151,39 @@ export function DuckViewer({
   }, [onLook]);
 
   useEffect(() => {
-    latestRef.current = { joints, imu, odom, feet };
-  }, [joints, imu, odom, feet]);
+    latestRef.current = {
+      joints,
+      imu,
+      odom,
+      feet,
+      basePose,
+      animationPose,
+      footPositions,
+      simulationTime,
+    };
+  }, [joints, imu, odom, feet, basePose, animationPose, footPositions, simulationTime]);
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+    setStatus("loading");
     // URDF/STL loads can't be aborted. If this effect is torn down first
     // (StrictMode double-mount, viewer panel toggled quickly) their
     // callbacks must not write into the refs the next mount owns.
     let disposed = false;
+    let assetFailed = false;
+    let loadedRobot: URDFRobot | null = null;
+    let meshesDirty = false;
+    let pendingMeshes = 0;
+    const disposeScene = createSceneDisposer();
+    const cameraFollow = new CameraFollow();
+    let userHasInteracted = false;
+    let invalidated = true;
+    const invalidate = () => {
+      invalidated = true;
+    };
+    invalidateRef.current = invalidate;
+    const frameTracker = new VisualFrameTracker();
 
     // ---- scene / camera / renderer ----
     const scene = new THREE.Scene();
@@ -130,16 +192,34 @@ export function DuckViewer({
     const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
     camera.position.set(1, 0.7, 1);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(window.devicePixelRatio);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch (error) {
+      console.warn("3D viewer could not start", error);
+      setStatus("unavailable");
+      invalidateRef.current = () => {};
+      return;
+    }
+    // High-density mobile screens otherwise multiply this CAD scene's pixel
+    // work by nine or more, with little visible benefit at this panel size.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     mount.appendChild(renderer.domElement);
     renderer.domElement.style.outline = "none";
     rendererDomRef.current = renderer.domElement;
+    let contextLost = false;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      setStatus("unavailable");
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
 
     // Damping OFF: programmatic camera moves apply instantly without
     // OrbitControls smoothing the change away.
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = false;
+    controls.addEventListener("change", invalidate);
     controls.target.set(0, 0.1, 0);
     controls.update();
 
@@ -151,8 +231,10 @@ export function DuckViewer({
     const fill = new THREE.DirectionalLight(0xfde68a, 0.25);
     fill.position.set(-3, 2, -2);
     scene.add(fill);
-    // 4 m grid — the odometry arena (±1.8 m clamp in Robot.ts) fits inside.
-    scene.add(new THREE.GridHelper(4, 40, 0x334155, 0x1e293b));
+    // Animation fits inside this 4 m arena. Physics can walk indefinitely;
+    // move the grid in whole metres so its 0.1 m lines stay world-aligned.
+    const grid = new THREE.GridHelper(4, 40, 0x334155, 0x1e293b);
+    scene.add(grid);
 
     // odomGroup carries the walked-to position/heading; tiltGroup gets IMU;
     // zUp converts URDF Z-up into our Y-up scene.
@@ -167,6 +249,7 @@ export function DuckViewer({
 
     // Footprint decals live in world space so they stay put as the duck walks.
     const footTrail = new FootprintTrail(scene);
+    const footVisuals: THREE.Mesh[] = [];
 
     // World axes anchor outside tiltGroup so they stay aligned with the grid
     // even when the IMU pitches/rolls the robot frame.
@@ -183,6 +266,7 @@ export function DuckViewer({
     // ---- imperative view API (used by keyboard + buttons + initial fit) ----
     const api: ViewApi = {
       rotate(azimDeg, elevDeg) {
+        userHasInteracted = true;
         const offset = camera.position.clone().sub(controls.target);
         const sph = new THREE.Spherical().setFromVector3(offset);
         sph.theta -= azimDeg * D2R;
@@ -193,25 +277,19 @@ export function DuckViewer({
         controls.update();
       },
       zoom(factor) {
+        userHasInteracted = true;
         const offset = camera.position.clone().sub(controls.target);
         offset.multiplyScalar(factor);
         camera.position.copy(controls.target).add(offset);
         controls.update();
       },
       reset() {
+        userHasInteracted = true;
         controls.reset();
       },
       view(preset) {
-        const dist = camera.position.distanceTo(controls.target);
-        const c = controls.target;
-        const positions: Record<typeof preset, [number, number, number]> = {
-          front: [c.x, c.y, c.z + dist],
-          side: [c.x + dist, c.y, c.z],
-          top: [c.x, c.y + dist, c.z + dist * 0.001],
-          iso: [c.x + dist * 0.7, c.y + dist * 0.5, c.z + dist * 0.7],
-        };
-        const [x, y, z] = positions[preset];
-        camera.position.set(x, y, z);
+        userHasInteracted = true;
+        applyCameraPreset(camera.position, controls.target, preset);
         controls.update();
       },
     };
@@ -224,12 +302,12 @@ export function DuckViewer({
     // zoomed-in. Keep re-fitting on every layout change UNTIL the user
     // grabs the camera; once they orbit / zoom, lock in their view.
     let droppedToFloor = false;
-    let userHasInteracted = false;
     controls.addEventListener("start", () => {
       userHasInteracted = true;
     });
 
     const fitToRobot = () => {
+      if (assetFailed || contextLost || pendingMeshes > 0) return;
       const robot = robotRef.current;
       if (!robot) return;
 
@@ -245,60 +323,95 @@ export function DuckViewer({
 
       // One-shot floor drop — only the first successful fit moves the
       // robot; subsequent re-fits just retarget the camera.
-      if (!droppedToFloor) {
-        robot.position.z -= robotBox.min.z;
+      const explicitPose =
+        latestRef.current.basePose ||
+        (explodeRef.current === 0 && !animateRef.current && latestRef.current.animationPose);
+      if (!droppedToFloor && !explicitPose) {
+        alignUrdfToFloor(robot, robotBox);
         droppedToFloor = true;
       }
 
-      const worldBox = new THREE.Box3().setFromObject(tiltGroup);
-      const size = worldBox.getSize(new THREE.Vector3());
-      const center = worldBox.getCenter(new THREE.Vector3());
-      // Fit the robot in BOTH axes by picking the smaller of the
-      // vertical / horizontal FOV. Using only the vertical FOV (the
-      // previous behaviour) makes the robot spill horizontally and
-      // appear "zoomed in" on narrow windows. Multiply by FRAMING so
-      // the robot has comfortable breathing room rather than filling
-      // edge-to-edge.
-      const radius = Math.max(size.x, size.y, size.z, 0.05);
-      const vFov = (camera.fov * Math.PI) / 180;
-      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-      const fitFov = Math.min(vFov, hFov);
-      const FRAMING = 1.2;
-      const distance = (radius / Math.sin(fitFov / 2)) * FRAMING;
+      // Loading callbacks still finish floor/readiness work after a user has
+      // chosen a view, but must not replace that camera choice on completion.
+      if (!userHasInteracted) {
+        const worldBox = new THREE.Box3().setFromObject(tiltGroup);
+        const size = worldBox.getSize(new THREE.Vector3());
+        const center = worldBox.getCenter(new THREE.Vector3());
+        // Fit both axes with padding so narrow viewports do not crop the robot.
+        const radius = Math.max(size.x, size.y, size.z, 0.05);
+        const vFov = (camera.fov * Math.PI) / 180;
+        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+        const fitFov = Math.min(vFov, hFov);
+        const FRAMING = 1.2;
+        const distance = (radius / Math.sin(fitFov / 2)) * FRAMING;
 
-      const dir = new THREE.Vector3(0.7, 0.4, 0.7).normalize();
-      controls.target.copy(center);
-      camera.position.copy(center).addScaledVector(dir, distance);
-      camera.near = Math.max(0.001, distance / 200);
-      camera.far = distance * 200;
-      camera.updateProjectionMatrix();
-      controls.update();
-      controls.saveState(); // .reset() returns to the most recent fit
+        const dir = new THREE.Vector3(0.7, 0.4, 0.7).normalize();
+        controls.target.copy(center);
+        camera.position.copy(center).addScaledVector(dir, distance);
+        camera.near = Math.max(0.001, distance / 200);
+        camera.far = distance * 200;
+        camera.updateProjectionMatrix();
+        controls.update();
+        controls.saveState(); // .reset() returns to the most recent fit
+        cameraFollow.rebase(odomGroup.position.x, odomGroup.position.z);
+      }
 
       setStatus((prev) => (prev === "ready" ? prev : "ready"));
     };
 
-    // Re-fit on layout changes until the user interacts. Used by the
-    // ResizeObserver below.
-    const refitIfStillAuto = () => {
-      if (!userHasInteracted) fitToRobot();
-    };
-
     const manager = new THREE.LoadingManager();
+    const onAssetError = () => {
+      if (disposed) return;
+      assetFailed = true;
+      if (!contextLost) setStatus("missing");
+    };
+    manager.onError = onAssetError;
     // onLoad set BEFORE loader.load so we never miss the completion event
     // (set-after-the-fact is a known footgun with LoadingManager).
     manager.onLoad = () => {
-      if (!disposed) fitToRobot();
+      if (disposed) {
+        if (loadedRobot) disposeScene(loadedRobot);
+      } else {
+        meshesDirty = true;
+        fitToRobot();
+      }
     };
 
     const loader = new URDFLoader(manager);
     loader.packages = PACKAGE_BASE;
+    // FileLoader deduplicates simultaneous requests (including StrictMode's
+    // mounts), but reports manager events only to the first request's manager.
+    // Observe this loader's completion callback so every consumer captures,
+    // reports errors, and disposes its own meshes even when requests are shared.
+    loader.loadMeshCb = (url, meshManager, done) => {
+      pendingMeshes++;
+      loader.defaultMeshLoader(url, meshManager, (object, error) => {
+        done(object, error);
+        pendingMeshes--;
+        if (disposed) {
+          if (object) disposeScene(object);
+          return;
+        }
+        if (error) onAssetError();
+        meshesDirty = true;
+        if (pendingMeshes === 0 && loadedRobot) fitToRobot();
+      });
+    };
     loader.load(
       URDF_URL,
       (robot) => {
+        loadedRobot = robot;
         if (disposed) return;
+        meshesDirty = true;
         zUp.add(robot);
         robotRef.current = robot;
+        const initialPose =
+          latestRef.current.basePose ||
+          (explodeRef.current === 0 && !animateRef.current && latestRef.current.animationPose);
+        if (initialPose) {
+          applyPhysicsPose(odomGroup, initialPose);
+          tiltGroup.quaternion.identity();
+        }
 
         // Body axes (toggled by AxesPanel).
         const bodyAxes = new THREE.AxesHelper(0.12);
@@ -361,14 +474,23 @@ export function DuckViewer({
       (err) => {
         if (disposed) return;
         console.error("URDF load failed", err);
-        setStatus("missing");
+        if (!contextLost) setStatus("missing");
       },
     );
 
     // ---- keyboard shortcuts ----
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable
+      )
+        return;
       const step = e.shiftKey ? 15 : 5;
       switch (e.key) {
         case "ArrowLeft":
@@ -419,88 +541,88 @@ export function DuckViewer({
     // Outlines render on top (depthTest=false) so they stay visible even
     // through occluding geometry. Each outline gets its own material clone
     // so we can drive selected vs hover with independent colour/opacity.
-    // Both states use white at different opacities — a chromatic outline
-    // would clash with whatever paint colour the user is editing.
-    const SELECTED_OPACITY = 0.35;
-    const HOVER_OPACITY = 0.15;
+    // A bright preview identifies the next target before committing paint.
+    const SELECTED_OPACITY = 0.5;
+    const HOVER_OPACITY = 0.85;
+    let reportedHover: string | null = null;
 
     const refreshOutlineVisibility = () => {
+      invalidate();
       const sel = paintModeRef.current ? selectedLinkRef.current : null;
       const hov = paintModeRef.current ? hoverLinkRef.current : null;
+      if (reportedHover !== hov) {
+        reportedHover = hov;
+        onHoverLinkRef.current?.(hov);
+      }
       for (const [link, lines] of outlinesByLinkRef.current.entries()) {
         const isSel = link === sel;
-        const isHov = !isSel && link === hov;
+        const isHov = link === hov;
         const visible = isSel || isHov;
         for (const l of lines) {
           l.visible = visible;
           if (visible) {
             const mat = l.material as THREE.LineBasicMaterial;
-            mat.opacity = isSel ? SELECTED_OPACITY : HOVER_OPACITY;
-            mat.needsUpdate = true;
+            mat.color.setHex(isHov ? 0x67e8f9 : 0xffffff);
+            mat.opacity = isHov ? HOVER_OPACITY : SELECTED_OPACITY;
           }
         }
       }
     };
     refreshOutlinesRef.current = refreshOutlineVisibility;
 
+    const setHoverLink = (link: string | null) => {
+      if (hoverLinkRef.current === link) return;
+      hoverLinkRef.current = link;
+      refreshOutlineVisibility();
+    };
+
     const ndc = new THREE.Vector2();
     const raycaster = new THREE.Raycaster();
-    // Fat-ray picking. Thin geometry (the legs especially) is hard to hit
-    // dead-centre; if the centre ray misses we sample a small ring of
-    // neighbour offsets and take the closest hit. The centre-first
-    // fast-path means common clicks pay no extra cost.
-    const NEIGHBOR_OFFSETS_PX: ReadonlyArray<readonly [number, number]> = [
-      [-4, 0],
-      [4, 0],
-      [0, -4],
-      [0, 4],
-      [-4, -4],
-      [4, -4],
-      [-4, 4],
-      [4, 4],
-    ];
-    const pickLinkAt = (clientX: number, clientY: number): string | null => {
+    const paintMeshes: THREE.Mesh[] = [];
+    const paintLinks = new Map<THREE.Object3D, string>();
+    const paintIntersections: THREE.Intersection[] = [];
+    const pickLinkAt = (clientX: number, clientY: number, pointerType: string): string | null => {
       const rect = renderer.domElement.getBoundingClientRect();
-      const meshes = meshInfosRef.current.map((i) => i.mesh);
-      const intersectAt = (px: number, py: number) => {
-        ndc.set(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1);
-        raycaster.setFromCamera(ndc, camera);
-        return raycaster.intersectObjects(meshes, false);
-      };
-      const linkOfMesh = (mesh: THREE.Object3D) =>
-        meshInfosRef.current.find((i) => i.mesh === mesh)?.linkName ?? null;
-
-      const centre = intersectAt(clientX, clientY);
-      if (centre.length > 0) return linkOfMesh(centre[0].object);
-
-      let best: { dist: number; mesh: THREE.Object3D } | null = null;
-      for (const [dx, dy] of NEIGHBOR_OFFSETS_PX) {
-        const hits = intersectAt(clientX + dx, clientY + dy);
-        if (hits.length === 0) continue;
-        if (!best || hits[0].distance < best.dist) {
-          best = { dist: hits[0].distance, mesh: hits[0].object };
-        }
-      }
-      return best ? linkOfMesh(best.mesh) : null;
+      if (rect.width <= 0 || rect.height <= 0 || paintMeshes.length === 0) return null;
+      return (
+        pickPaintHit((dx, dy) => {
+          const px = clientX + dx - rect.left;
+          const py = clientY + dy - rect.top;
+          if (px < 0 || py < 0 || px > rect.width || py > rect.height) return null;
+          ndc.set((px / rect.width) * 2 - 1, -(py / rect.height) * 2 + 1);
+          raycaster.setFromCamera(ndc, camera);
+          paintIntersections.length = 0;
+          raycaster.intersectObjects(paintMeshes, false, paintIntersections);
+          const hit = paintIntersections[0];
+          const link = hit && paintLinks.get(hit.object);
+          return link ? { link, distance: hit.distance } : null;
+        }, pointerType)?.link ?? null
+      );
     };
 
-    const downPos = { x: 0, y: 0, t: 0, valid: false };
+    const paintTap = new PaintTapTracker();
+    let pressedLink: string | null = null;
     const onPointerDown = (e: PointerEvent) => {
-      if (!paintModeRef.current) return;
-      downPos.x = e.clientX;
-      downPos.y = e.clientY;
-      downPos.t = performance.now();
-      downPos.valid = true;
+      paintTap.begin(e, paintModeRef.current, performance.now());
+      pendingMove = null;
+      pressedLink = paintTap.isTapCandidate
+        ? pickLinkAt(e.clientX, e.clientY, e.pointerType)
+        : null;
+      if (paintModeRef.current) setHoverLink(pressedLink);
     };
     const onPointerUp = (e: PointerEvent) => {
-      if (!paintModeRef.current || !downPos.valid) return;
-      downPos.valid = false;
-      // Movement / time budget for "this was a click, not a camera-orbit
-      // drag." 8px lets a normal mouse hand tremor or a touchpad tap pass;
-      // 600ms covers a slow click + the OS click-delay on touch devices.
-      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 8) return;
-      if (performance.now() - downPos.t > 600) return;
-      onSelectLinkRef.current?.(pickLinkAt(e.clientX, e.clientY));
+      const link = pressedLink;
+      const tapped = paintTap.finish(e, performance.now());
+      pressedLink = null;
+      // Commit the previewed part even if the robot moved during the tap.
+      // Missing a thin part must not clear the selection used by the palette.
+      if (paintModeRef.current && tapped && link) onSelectLinkRef.current?.(link);
+    };
+    const onPointerCancel = (e: PointerEvent) => {
+      paintTap.cancel(e.pointerId);
+      pressedLink = null;
+      pendingMove = null;
+      setHoverLink(null);
     };
 
     // Gaze-follow: project the cursor onto the plane at head depth and
@@ -534,27 +656,21 @@ export function DuckViewer({
       // Cursor hovering on the head itself → degenerate direction. Look at
       // the camera instead: pointing at the duck means "look at me".
       if (lookVec.length() < 0.08) lookVec.copy(camera.position).sub(headWorld);
-      const yaw = (Math.atan2(-lookVec.z, lookVec.x) * 180) / Math.PI;
-      const pitch = (Math.atan2(lookVec.y, Math.hypot(lookVec.x, lookVec.z)) * 180) / Math.PI;
-      return { yaw_deg: yaw, pitch_deg: pitch };
+      return lookAnglesInRobotFrame(lookVec, robot);
     };
 
     // Hover preview + gaze: re-evaluate on every pointermove (rAF-throttled)
     // so paint mode shows exactly which part will be picked and look mode
     // tracks the cursor without flooding the robot with commands.
-    let pendingMove: { x: number; y: number } | null = null;
+    let pendingMove: { x: number; y: number; pointerType: string } | null = null;
     let moveRaf = 0;
     const flushHover = () => {
       moveRaf = 0;
       if (!pendingMove) return;
-      const { x, y } = pendingMove;
+      const { x, y, pointerType } = pendingMove;
       pendingMove = null;
       if (paintModeRef.current) {
-        const link = pickLinkAt(x, y);
-        if (hoverLinkRef.current !== link) {
-          hoverLinkRef.current = link;
-          refreshOutlineVisibility();
-        }
+        setHoverLink(paintTap.isTapCandidate ? pressedLink : pickLinkAt(x, y, pointerType));
       }
       if (lookModeRef.current) {
         const target = computeLookTarget(x, y);
@@ -562,18 +678,20 @@ export function DuckViewer({
       }
     };
     const onPointerMove = (e: PointerEvent) => {
+      paintTap.move(e);
+      if (!paintTap.isTapCandidate) pressedLink = null;
       if (!paintModeRef.current && !lookModeRef.current) return;
-      pendingMove = { x: e.clientX, y: e.clientY };
+      pendingMove = { x: e.clientX, y: e.clientY, pointerType: e.pointerType };
       if (!moveRaf) moveRaf = requestAnimationFrame(flushHover);
     };
     const onPointerLeave = () => {
-      if (hoverLinkRef.current !== null) {
-        hoverLinkRef.current = null;
-        refreshOutlineVisibility();
-      }
+      pendingMove = null;
+      setHoverLink(null);
     };
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", onPointerCancel);
+    renderer.domElement.addEventListener("lostpointercapture", onPointerCancel);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerleave", onPointerLeave);
 
@@ -582,19 +700,14 @@ export function DuckViewer({
       const w = mount.clientWidth;
       const h = mount.clientHeight;
       if (w <= 0 || h <= 0) return;
-      // `true` (the default) lets three.js sync canvas.style.width/height
-      // to the CSS pixel size. Passing `false` here meant the canvas's
-      // CSS size kept growing to the drawing-buffer size — fine on
-      // pixelRatio=1 desktops, but on a pixelRatio=2/3 phone the canvas
-      // rendered at 2-3× the mount and only the top-left corner was
-      // visible (the robot looked stuck in the upper-left).
+      // Match the canvas CSS size to its mount independently of device pixel ratio.
       renderer.setSize(w, h, true);
+      invalidate();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      // Mobile layouts often settle after the initial render (URL bar
-      // collapse, orientation change, safe-area). Re-fit until the user
-      // grabs the camera.
-      refitIfStillAuto();
+      // Complete readiness even if assets finished while the mount was zero
+      // sized. fitToRobot preserves an explicitly chosen camera internally.
+      fitToRobot();
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -607,19 +720,63 @@ export function DuckViewer({
     const floorBox = new THREE.Box3();
     const explodeQ = new THREE.Quaternion();
     const explodeDir = new THREE.Vector3();
-    // Follow-cam + footprint state. followPrev tracks the robot's scene
-    // position so the camera pans by exactly the frame-to-frame delta —
-    // orbiting/zooming still belongs to the user.
-    const followPrev = new THREE.Vector3();
-    const followDelta = new THREE.Vector3();
+    // Follow-cam and footprint state are independent of joint articulation.
     let prevFeet: [boolean, boolean] = [true, true];
+    let wasPhysics = false;
+    let hadRootPose = false;
+    let previousSimulationTime: number | undefined;
+    let floorHandoffStartS: number | null = null;
+    let floorHandoffHeight = 0;
+    const FLOOR_HANDOFF_S = 0.15;
     const FOOT_LATERAL_M = 0.045;
 
     let raf = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const { joints: js, imu: im, odom: od, feet: ft } = latestRef.current;
+      if (contextLost) return;
+      const {
+        joints: js,
+        imu: im,
+        odom: od,
+        feet: ft,
+        basePose: physicalPose,
+        animationPose: gaitPose,
+        footPositions: physicalFeet,
+        simulationTime: simTime,
+      } = latestRef.current;
       const robot = robotRef.current;
+      const physics = !!physicalPose;
+      const simulationReset =
+        physics &&
+        simTime !== undefined &&
+        previousSimulationTime !== undefined &&
+        simTime < previousSimulationTime;
+      previousSimulationTime = physics ? simTime : undefined;
+      const visualChanged = frameTracker.hasChanged(latestRef.current);
+      // Keep the inexpensive frame check alive for incoming telemetry, but
+      // skip articulation, CAD bounds work and GPU draws while nothing moves.
+      // Fades and pose-to-floor blending must finish even after E-stop/Pause.
+      if (
+        !invalidated &&
+        !visualChanged &&
+        !meshesDirty &&
+        !simulationReset &&
+        !animateRef.current &&
+        floorHandoffStartS === null &&
+        !footTrail.hasVisiblePrints()
+      )
+        return;
+      invalidated = false;
+      if (simulationReset) {
+        footTrail.clear();
+        prevFeet = ft ?? [true, true];
+      }
+      if (physics !== wasPhysics) {
+        footTrail.clear();
+        prevFeet = ft ?? [true, true];
+        if (!physics) grid.position.set(0, 0, 0);
+        wasPhysics = physics;
+      }
 
       // Resolve current explode factor (animated cycle overrides the slider).
       let factor = explodeRef.current;
@@ -628,13 +785,37 @@ export function DuckViewer({
         factor = 0.5 - 0.5 * Math.cos((dt * Math.PI) / 2); // 4-second period
       }
       const inspecting = factor > 0 && lockPoseRef.current;
+      const rootPose = physicalPose ?? (factor === 0 && !animateRef.current ? gaitPose : null);
+      if (!!rootPose !== hadRootPose) {
+        const previousHeight = odomGroup.position.y;
+        odomGroup.quaternion.identity();
+        tiltGroup.quaternion.identity();
+        if (rootPose) {
+          floorHandoffStartS = null;
+          if (robot) robot.position.set(0, 0, 0);
+        } else {
+          // Restore floor alignment, preserving height during exploded inspection.
+          odomGroup.position.y = 0;
+          if (robot) robot.position.set(0, 0, previousHeight);
+          floorHandoffHeight = previousHeight;
+          floorHandoffStartS = inspecting ? null : performance.now() / 1000;
+          droppedToFloor = true;
+        }
+        hadRootPose = !!rootPose;
+      }
 
-      // urdf-loader streams STL meshes in async. Poll for new ones each frame
-      // — `captureNewMeshes` returns [] once everything's stable.
-      if (robot) {
+      // A loader completion callback follows each attachment. Capture only when
+      // meshes arrive, avoiding a full CAD bounds traversal on every frame.
+      if (robot && meshesDirty) {
+        meshesDirty = false;
         const fresh = captureNewMeshes(robot, meshInfosRef.current);
         if (fresh.length > 0) {
           meshInfosRef.current = [...meshInfosRef.current, ...fresh];
+          for (const info of fresh) {
+            if (isFootVisualMesh(info.mesh, info.linkName)) footVisuals.push(info.mesh);
+            paintMeshes.push(info.mesh);
+            if (info.linkName) paintLinks.set(info.mesh, info.linkName);
+          }
           applyMaterialMode(meshInfosRef.current, viewModeRef.current);
           applyColorOverrides(meshInfosRef.current, colorOverridesRef.current);
           // Build edge outlines for newly streamed meshes. They live as
@@ -681,6 +862,16 @@ export function DuckViewer({
       }
 
       if (robot) {
+        // Live physics and the fitted gait contain actual MuJoCo angles,
+        // which can exceed its soft limits. Inspection only changes CAD joints;
+        // it never changes the physical root or sends a command to the worker.
+        for (const handle of Object.values(robot.joints)) handle.ignoreLimits = !!rootPose;
+        if (physics) {
+          // Default decorative joints before applying the current frame, so
+          // older telemetry without antennas cannot retain an Animation pose.
+          robot.joints.left_antenna?.setJointValue(0);
+          robot.joints.right_antenna?.setJointValue(0);
+        }
         if (inspecting) {
           // Freeze every revolute joint at its URDF rest pose for a clean,
           // symmetric explosion.
@@ -742,17 +933,14 @@ export function DuckViewer({
           }
         }
 
-        // Skip floor snap while inspecting so the explosion stays centred on
-        // the body rather than dragging the whole rig upward.
-        if (droppedToFloor && !inspecting) {
-          floorBox.setFromObject(robot);
-          if (isFinite(floorBox.min.y) && !floorBox.isEmpty()) {
-            robot.position.z -= floorBox.min.y;
-          }
+        if (rootPose) {
+          robot.position.set(0, 0, 0);
         }
       }
       if (tiltGroupRef.current) {
-        if (inspecting || !im) {
+        if (rootPose) {
+          tiltGroupRef.current.quaternion.identity();
+        } else if (inspecting || !im) {
           tiltGroupRef.current.rotation.x = 0;
           tiltGroupRef.current.rotation.z = 0;
         } else {
@@ -763,28 +951,34 @@ export function DuckViewer({
 
       // ---- odometry: place the robot, pan the camera, stamp footprints ----
       const nowS = performance.now() / 1000;
-      if (od) {
+      if (rootPose || od) {
         // URDF world (x fwd, y left, z up) → scene (x, −y horizontal, y up);
         // yaw about URDF z becomes rotation about scene y.
-        const sceneX = od.x_m;
-        const sceneZ = -od.y_m;
-        const yawRad = od.yaw_deg * D2R;
-        odomGroup.position.set(sceneX, 0, sceneZ);
-        odomGroup.rotation.y = yawRad;
-
-        followDelta.set(sceneX - followPrev.x, 0, sceneZ - followPrev.z);
-        const moved = followDelta.lengthSq() > 1e-10;
-        if (moved) {
-          camera.position.add(followDelta);
-          controls.target.add(followDelta);
-          controls.update();
-          followPrev.set(sceneX, 0, sceneZ);
+        const sceneX = rootPose ? rootPose.position[0] : od!.x_m;
+        const sceneZ = rootPose ? -rootPose.position[1] : -od!.y_m;
+        let yawRad: number;
+        if (rootPose) {
+          applyPhysicsPose(odomGroup, rootPose);
+          if (physics) grid.position.set(Math.round(sceneX), 0, Math.round(sceneZ));
+          const [w, x, y, z] = rootPose.quaternion;
+          yawRad = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+        } else {
+          yawRad = od!.yaw_deg * D2R;
+          odomGroup.position.set(sceneX, 0, sceneZ);
+          odomGroup.rotation.set(0, yawRad, 0);
         }
 
+        const moved = cameraFollow.update(camera, controls, sceneX, sceneZ);
+
         // Stamp a print when a foot lands while the body is displacing.
-        if (ft && moved) {
+        if (ft && (physics || moved)) {
           for (let i = 0; i < 2; i++) {
             if (!ft[i] || prevFeet[i]) continue;
+            if (physics) {
+              const contact = physicalFeet?.[i];
+              if (contact) footTrail.drop(contact[0], -contact[1], yawRad, nowS);
+              continue;
+            }
             const side = i === 0 ? 1 : -1; // [left, right] → ± lateral offset
             const lx = -Math.sin(yawRad) * side * FOOT_LATERAL_M;
             const lz = -Math.cos(yawRad) * side * FOOT_LATERAL_M;
@@ -794,6 +988,23 @@ export function DuckViewer({
         if (ft) prevFeet = ft;
       }
       footTrail.update(nowS);
+
+      // Measure after this frame's tilt and odometry are applied, including
+      // the frame where a gait pose hands control back to legacy poses.
+      // Simulation keeps its physical height. The lightweight gait needs only
+      // enough visual clearance for the actual CAD feet, including its blends.
+      if (robot && rootPose && !physics) {
+        liftAnimationFeetAboveFloor(odomGroup, footVisuals);
+      } else if (robot && !rootPose && droppedToFloor && !inspecting) {
+        const progress =
+          floorHandoffStartS === null ? 1 : (nowS - floorHandoffStartS) / FLOOR_HANDOFF_S;
+        alignUrdfToFloor(
+          robot,
+          floorBox,
+          floorHandoffStartS === null ? undefined : { height: floorHandoffHeight, progress },
+        );
+        if (progress >= 1) floorHandoffStartS = null;
+      }
 
       renderer.render(scene, camera);
     };
@@ -806,22 +1017,20 @@ export function DuckViewer({
       window.removeEventListener("keydown", onKey);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerCancel);
+      renderer.domElement.removeEventListener("lostpointercapture", onPointerCancel);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       ro.disconnect();
       footTrail.dispose();
+      controls.removeEventListener("change", invalidate);
       controls.dispose();
       // Free GPU buffers for everything in the scene: STL meshes and their
       // cloned materials, paint-mode edge outlines, helpers, grid.
-      scene.traverse((obj) => {
-        const { geometry, material } = obj as Partial<THREE.Mesh>;
-        geometry?.dispose();
-        if (Array.isArray(material)) for (const m of material) m.dispose();
-        else material?.dispose();
-      });
+      disposeScene(scene);
       renderer.dispose();
-      // Release the WebGL context now rather than at GC time — browsers cap
-      // live contexts (~16) and drop the oldest once the cap is hit.
+      // Release the WebGL context immediately to avoid exhausting the browser's limit.
       renderer.forceContextLoss();
       if (renderer.domElement.parentElement === mount) {
         mount.removeChild(renderer.domElement);
@@ -835,23 +1044,33 @@ export function DuckViewer({
       bodyAxesRef.current = null;
       jointAxisArrowsRef.current = [];
       meshInfosRef.current = [];
+      paintMeshes.length = 0;
+      paintLinks.clear();
+      paintIntersections.length = 0;
+      hoverLinkRef.current = null;
+      if (reportedHover !== null) onHoverLinkRef.current?.(null);
       outlinesByLinkRef.current.clear();
       rendererDomRef.current = null;
+      refreshOutlinesRef.current = () => {};
+      invalidateRef.current = () => {};
     };
-  }, []);
+  }, [renderAttempt]);
 
   // ---- ref-syncing effects ----
   useEffect(() => {
     if (worldAxesRef.current) worldAxesRef.current.visible = axes.world;
     if (bodyAxesRef.current) bodyAxesRef.current.visible = axes.body;
     for (const a of jointAxisArrowsRef.current) a.visible = axes.joint;
+    invalidateRef.current();
   }, [axes, status]);
 
   useEffect(() => {
     explodeRef.current = explode;
+    invalidateRef.current();
   }, [explode]);
   useEffect(() => {
     lockPoseRef.current = lockPose;
+    invalidateRef.current();
   }, [lockPose]);
   useEffect(() => {
     viewModeRef.current = viewMode;
@@ -859,15 +1078,18 @@ export function DuckViewer({
   useEffect(() => {
     if (animate && !animateRef.current) animateStartRef.current = performance.now();
     animateRef.current = animate;
+    invalidateRef.current();
   }, [animate]);
   useEffect(() => {
     applyMaterialMode(meshInfosRef.current, viewMode);
     applyColorOverrides(meshInfosRef.current, colorOverridesRef.current);
+    invalidateRef.current();
   }, [viewMode, status]);
   useEffect(() => {
     const next = colorOverrides ?? {};
     colorOverridesRef.current = next;
     applyColorOverrides(meshInfosRef.current, next);
+    invalidateRef.current();
   }, [colorOverrides]);
 
   useEffect(() => {
@@ -877,7 +1099,7 @@ export function DuckViewer({
     refreshOutlinesRef.current();
     const dom = rendererDomRef.current;
     if (dom) dom.style.cursor = paintMode ? "crosshair" : "";
-  }, [paintMode, selectedLink]);
+  }, [paintMode, selectedLink, status]);
 
   // ---- on-screen camera buttons ----
   const call = useCallback(
@@ -890,7 +1112,7 @@ export function DuckViewer({
   );
 
   return (
-    <div className="relative w-full h-full min-h-[320px]">
+    <div className="relative w-full h-full min-h-0">
       <div ref={mountRef} className="w-full h-full" />
 
       <ViewControls
@@ -911,19 +1133,35 @@ export function DuckViewer({
         setLockPose={setLockPose}
         animate={animate}
         setAnimate={setAnimate}
+        physicsMode={!!basePose}
       />
 
-      {status !== "ready" && (
+      {status === "unavailable" && (
+        <div
+          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-slate-900/95 p-4 text-center"
+          role="status"
+        >
+          <div className="font-semibold text-slate-200">3D view unavailable</div>
+          <p className="max-w-sm text-sm text-slate-400">
+            Your browser could not start or maintain the 3D view. The other controls are still
+            available.
+          </p>
+          <button
+            className="rounded bg-slate-700 px-4 py-2 text-sm text-white hover:bg-slate-600"
+            onClick={() => setRenderAttempt((attempt) => attempt + 1)}
+          >
+            Retry 3D
+          </button>
+        </div>
+      )}
+      {(status === "loading" || status === "missing") && (
         <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-center p-4 pointer-events-none">
           {status === "loading" ? (
-            <div className="text-slate-400">Loading robot.urdf…</div>
+            <Loading label="Loading robot…" detail="Preparing the 3D view." />
           ) : (
-            <div className="text-rose-300 max-w-sm text-sm">
-              <div className="font-semibold mb-1">CAD assets not found</div>
-              <div className="text-slate-400">
-                Expected URDF + STL files under{" "}
-                <code className="bg-slate-800 px-1 rounded">public/assets/open_duck_mini_v2/</code>.
-              </div>
+            <div role="alert" className="text-rose-300 max-w-sm text-sm">
+              <div className="font-semibold mb-1">Could not load the robot</div>
+              <div className="text-slate-400">Check your connection and reload the page.</div>
             </div>
           )}
         </div>

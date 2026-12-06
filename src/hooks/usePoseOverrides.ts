@@ -1,14 +1,16 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Telemetry } from "../types";
 
 export interface PoseOverridesState {
   enabled: boolean;
   setEnabled: (v: boolean) => void;
   overrides: Record<string, number>;
-  setOverride: (name: string, angleDeg: number) => void;
+  /** Returns the latest draft, including edits before React's next render. */
+  setOverride: (name: string, angleDeg: number) => Record<string, number>;
+  getOverrides: () => Record<string, number>;
   clear: () => void;
   /** Apply the override map onto a telemetry frame, keeping shape intact. */
   apply: (tele: Telemetry | null) => Telemetry | null;
@@ -17,14 +19,34 @@ export interface PoseOverridesState {
 export function usePoseOverrides(tele: Telemetry | null): PoseOverridesState {
   const [enabled, setEnabled] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, number>>({});
+  const draft = useRef(overrides);
+  const getOverrides = useCallback(() => draft.current, []);
+  const setOverride = useCallback((name: string, angleDeg: number) => {
+    const next = { ...draft.current, [name]: angleDeg };
+    draft.current = next;
+    setOverrides(next);
+    return next;
+  }, []);
+  const clear = useCallback(() => {
+    if (Object.keys(draft.current).length) {
+      draft.current = {};
+      setOverrides(draft.current);
+    }
+    setEnabled(false);
+  }, []);
 
   // Drop overrides for joints no longer present in telemetry.
   useEffect(() => {
     if (!tele) return;
     const names = new Set(tele.joints.map((j) => j.name));
-    setOverrides((prev) =>
-      Object.fromEntries(Object.entries(prev).filter(([name]) => names.has(name))),
-    );
+    // Most frames have the same joints. Retain the draft identity instead of
+    // scheduling another React render for every telemetry sample.
+    if (Object.keys(draft.current).some((name) => !names.has(name))) {
+      draft.current = Object.fromEntries(
+        Object.entries(draft.current).filter(([name]) => names.has(name)),
+      );
+      setOverrides(draft.current);
+    }
   }, [tele]);
 
   const apply = useMemo(
@@ -44,15 +66,16 @@ export function usePoseOverrides(tele: Telemetry | null): PoseOverridesState {
     [enabled, overrides],
   );
 
-  return {
-    enabled,
-    setEnabled,
-    overrides,
-    setOverride: (name, angleDeg) => setOverrides((prev) => ({ ...prev, [name]: angleDeg })),
-    clear: () => {
-      setOverrides({});
-      setEnabled(false);
-    },
-    apply,
-  };
+  return useMemo(
+    () => ({
+      enabled,
+      setEnabled,
+      overrides,
+      setOverride,
+      getOverrides,
+      clear,
+      apply,
+    }),
+    [enabled, overrides, setOverride, getOverrides, clear, apply],
+  );
 }
