@@ -1,7 +1,7 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { Telemetry } from "../../src/types";
 
 declare global {
@@ -10,7 +10,29 @@ declare global {
   }
 }
 
+const browserMessages = new WeakMap<Page, string[]>();
+
+async function expectViewerReady(page: Page) {
+  const canvas = page.locator("main canvas").first();
+  const unavailable = page.getByText("3D view unavailable", { exact: true });
+  await expect(canvas.or(unavailable).first()).toBeVisible();
+  expect(
+    await unavailable.isVisible(),
+    "WebGL initialization failed; see browser-console.txt and the Playwright trace",
+  ).toBe(false);
+  await expect(canvas).toBeVisible();
+  await expect(page.getByRole("status", { name: "Loading robot…", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /select a part/ })).toBeEnabled();
+}
+
 test.beforeEach(async ({ page }) => {
+  const messages: string[] = [];
+  browserMessages.set(page, messages);
+  page.on("console", (message) => {
+    if (message.type() === "warning" || message.type() === "error")
+      messages.push(`[${message.type()}] ${message.text()}`);
+  });
+  page.on("pageerror", (error) => messages.push(`[pageerror] ${error.stack ?? error.message}`));
   await page.addInitScript(() => {
     const NativeWorker = window.Worker;
     const observed = (window.__compatibility = {
@@ -38,6 +60,15 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus) {
+    await testInfo.attach("browser-console.txt", {
+      body: (browserMessages.get(page) ?? []).join("\n") || "No browser warnings or errors.",
+      contentType: "text/plain",
+    });
+  }
+});
+
 test("Animation starts, responds to keys and edits poses without a simulation worker", async ({
   page,
 }) => {
@@ -48,7 +79,7 @@ test("Animation starts, responds to keys and edits poses without a simulation wo
     "aria-pressed",
     "true",
   );
-  await expect(page.locator("main canvas").first()).toBeVisible();
+  await expectViewerReady(page);
   await page.keyboard.down("w");
   await expect(page.getByText("walking", { exact: true })).toBeVisible();
   await page.keyboard.up("w");
@@ -84,6 +115,7 @@ test("Physics Simulation runs ONNX and physics, pauses, resets and switches back
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("./");
+  await expectViewerReady(page);
   await page.getByRole("button", { name: "Physics Simulation", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.__compatibility.telemetry?.simulation?.state), {

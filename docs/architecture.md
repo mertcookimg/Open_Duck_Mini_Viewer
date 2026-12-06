@@ -105,7 +105,8 @@ exercise loading and controller transitions, and compare WASM inference/physics
 against saved native fixtures. The Pages suite runs the built site under a project
 subpath; it excludes the parity test because that test imports source modules from
 Vite. Firefox and WebKit smoke tests exercise the production subpath, input, pose
-editing, policy auto-start, pause/reset, and backend cleanup. A Windows job runs
-unit and startup regressions alongside the full Ubuntu/Chromium checks; deployment
-requires every job to pass. See
+editing, policy auto-start, pause/reset, and backend cleanup. Browser suites run
+manually when relevant to a change. CI keeps the Ubuntu build and validation checks,
+including model hashes and bundled licenses. Deployment requires the build job to
+pass. Windows startup checks remain available locally through `npm test`. See
 [CONTRIBUTING.md](../CONTRIBUTING.md#4-verify-before-pushing) for commands.

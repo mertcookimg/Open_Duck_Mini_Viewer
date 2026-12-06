@@ -40,25 +40,43 @@ http://localhost:5173 with hot reload.
 npm run format:check  # repository formatting
 npm run typecheck     # TypeScript checks
 npm test              # control, gait, and coordinate regression tests
-npm run test:browser  # browser interactions and native policy parity
-npm run test:pages    # production build and static Pages subpath checks
-npm run test:compat   # production Firefox and WebKit smoke tests
+npm run licenses:check # bundled dependency licenses and notices
+npm run build         # production build
+npm run licenses:check:dist # notices in the built site
 python -B tests/test_gait_commands.py # dependency-free exporter contract (Python 3.12+)
 ```
 
-The browser suites use installed Google Chrome on Windows and Playwright Chromium
-elsewhere. Run `npx playwright install chromium` if Chromium is missing. Linux CI
-uses `npx playwright install --with-deps chromium` for system dependencies too.
+Browser suites run manually when relevant to a change; they are not part of the
+regular CI or deployment requirements:
+
+```bash
+npm run test:browser  # browser interactions and native policy parity
+npm run test:pages    # production build and static Pages subpath checks
+npm run test:compat   # production Firefox and WebKit smoke tests
+```
+
+The Chromium suites use installed Google Chrome on Windows and Playwright Chromium
+elsewhere. Run `npx playwright install chromium` if Chromium is missing. On Linux,
+use `npx playwright install --with-deps chromium` for system dependencies too.
 For `npm run test:compat`, install the additional engines first:
 
 ```bash
 npx playwright install firefox webkit
 ```
 
-CI runs the full Chromium suites, these Firefox/WebKit smoke tests, and Windows
-type checks and unit tests (including PowerShell startup checks). Pages deployment
-requires all three jobs to pass. WebKit coverage checks the browser engine; it
-does not replace testing on physical iPhones or Safari on macOS.
+On Linux without a GPU, use a virtual display and software rendering for the
+compatibility suite. Install its system dependencies with
+`npx playwright install --with-deps firefox webkit`, then run:
+
+```bash
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a npm run test:compat -- --headed
+```
+
+CI runs formatting, type checks, unit tests, the exporter command contract, model
+asset hashes, license checks, and the production build on Ubuntu. Pages deployment
+requires the build job to pass. PowerShell startup checks remain available through
+`npm test` on Windows. Manual WebKit coverage checks the browser engine; it does
+not replace testing on physical iPhones or Safari on macOS.
 
 Run browser suites sequentially because they share `test-results/`. Finish source
 edits before running against Vite: hot reload can interrupt an in-progress test.

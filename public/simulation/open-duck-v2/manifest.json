@@ -96,7 +96,7 @@
   "sha256": {
     "policy.onnx": "3c606f9381a1710cc8fecdb7442787dcbfce3ee9bc02a6f1224774ab2b3a1067",
     "scene.xml": "fffa4e95d41b735d5c5b21e5b71328b604290b6d8ce0789c50fa5308933a1c47",
-    "robot.xml": "89b573e08ff9f9b34d623a370e94799b44255fa3539c684be028e7fbd5ff17f8",
+    "robot.xml": "968b18de4e3f55b31252155f52779fa490989f5da92bc9b308e0bb4e81d6bb5c",
     "assets/antenna.stl": "8d18ff3ed5dc5beb89c15b95fc886e4d57f5fd8f76969532fe83f679eb0f08e6",
     "assets/body_back.stl": "7166e8ccd5aa659566bf84c659a36c33248740a18d1eb04b0e34904dde71e733",
     "assets/body_front.stl": "5c98c85f91a979df57ecda622b64f35689efd2d076df0ca584186daf773cb47c",

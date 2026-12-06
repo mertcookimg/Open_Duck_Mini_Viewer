@@ -24,7 +24,7 @@ MuJoCo model, collision/visual meshes, scene, and reference period:
 Local changes:
   The scene's include filename is changed to robot.xml.
   scene.xml includes a source and modification comment describing this change.
-  XML text line endings may be normalized by Git.
+  XML text line endings are normalized to LF; manifest hashes cover those bytes.
   No inertia, contact, friction, joint, actuator, mesh, or policy values are changed.
   The physics timestep (0.002 s) is set by the runtime, as in upstream inference.
 

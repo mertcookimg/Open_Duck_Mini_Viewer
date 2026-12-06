@@ -128,6 +128,9 @@ sequence; ONNX outputs on the saved native observations differed by at most
 `3e-7`, and reset reproduced the initial physics step. The browser tests cover
 lazy loading, retry/cancellation, E-stop, pause/resume, narrow touch layout,
 control-loop timing, and the production GitHub Pages subpath.
+These browser suites are run manually when relevant to a change; regular CI keeps
+the unit, build, model-integrity, and license checks. See
+[Contributing](CONTRIBUTING.md#4-verify-before-pushing) for the test commands.
 
 The policy's response depends on command history: a lateral command applied from
 reset can produce walking, while the same command after settling at zero may

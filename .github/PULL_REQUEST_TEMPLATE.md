@@ -28,9 +28,9 @@ Delete any sections that don't apply.
 - [ ] `npm run format:check` passes
 - [ ] `npm run typecheck` passes
 - [ ] `npm test` passes
-- [ ] `npm run test:browser` passes for affected interactions
-- [ ] `npm run test:pages` builds and passes with the Pages subpath
-- [ ] Exercised manually in the browser:
+- [ ] If relevant, ran `npm run test:browser` for affected interactions
+- [ ] If relevant, ran `npm run test:pages` to check the production Pages subpath
+- [ ] Exercised affected features manually in the browser:
   - [ ] Joystick / WASD driving
   - [ ] Motion buttons (`home`, `stand`, `bow`, `wave`, `headbang`, `dance`)
   - [ ] Pose editor sliders, Look, and Center

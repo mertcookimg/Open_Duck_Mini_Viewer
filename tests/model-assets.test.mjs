@@ -23,6 +23,13 @@ test("every bundled runtime asset has exactly one matching SHA-256 record", asyn
     const expected = manifest.sha256[file];
     assert.match(expected, /^[a-f0-9]{64}$/, `invalid SHA-256 for ${file}`);
     const bytes = await readFile(new URL(file, root));
+    if (file.endsWith(".xml")) {
+      assert.equal(
+        bytes.includes(13),
+        false,
+        `${file} must use LF line endings before its SHA-256 is recorded`,
+      );
+    }
     const actual = createHash("sha256").update(bytes).digest("hex");
     assert.equal(
       actual,

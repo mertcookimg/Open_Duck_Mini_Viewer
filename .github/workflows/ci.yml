@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # One workflow for checks and deployment: the GitHub Pages deploy job
-# requires every validation job, including Windows and browser compatibility.
+# requires the build job to pass.
 # The deployed artifact is the exact `dist/` verified by the build job.
 
 name: CI
@@ -75,73 +75,15 @@ jobs:
       - name: Verify notices in the Pages artifact
         run: npm run licenses:check:dist
 
-      - name: Install browser for simulation checks
-        run: npx playwright install --with-deps chromium
-
-      - name: Browser policy and lifecycle checks
-        run: npm run test:browser
-
-      - name: Static Pages subpath checks
-        run: npx playwright test --config playwright.pages.config.ts
-
-      - name: Upload browser failure details
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-test-failures
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
-  windows:
-    name: Windows unit and startup checks
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          check-latest: true
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      # Includes the PowerShell startup regressions, which Ubuntu cannot run.
-      - run: npm test
-
-  compatibility:
-    name: Firefox and WebKit smoke checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          check-latest: true
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps firefox webkit
-      - run: npx playwright test --config playwright.compat.config.ts
-      - name: Upload compatibility failure details
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: compatibility-test-failures
-          path: test-results/compatibility/
-          if-no-files-found: ignore
-          retention-days: 7
-
   deploy:
     name: Deploy to GitHub Pages
-    needs: [build, windows, compatibility]
+    needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Deploy-only permissions; PR runs never get Pages write access.

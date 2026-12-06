@@ -14,6 +14,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4175/Open_Duck_Mini_Viewer/",
     viewport: { width: 1280, height: 900 },
     screenshot: "only-on-failure",
+    trace: "retain-on-failure",
   },
   projects: [
     { name: "firefox", use: { browserName: "firefox" } },

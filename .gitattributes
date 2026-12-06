@@ -1,7 +1,8 @@
-# Normalize text files to LF in the repo. Working copies on Windows can
-# still check out as CRLF if core.autocrlf=true, but the index stays LF
-# so Prettier / CI never sees mixed line endings.
+# Normalize text files to LF in both the repository and working copies.
 * text=auto eol=lf
+
+# Pinned XML hashes use LF bytes on every platform.
+public/simulation/open-duck-v2/*.xml text eol=lf
 
 # Treat known binaries as binary so Git never tries to normalize them.
 *.png binary
