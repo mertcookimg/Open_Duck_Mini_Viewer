@@ -20,13 +20,15 @@ test("loading completes after a collapsed viewer regains height following camera
     const loading = page.getByRole("status", { name: "Loading robot…", exact: true });
     await expect(loading).toBeVisible();
     await page.getByTitle("front (1)", { exact: true }).click();
-    await page.setViewportSize({ width: 375, height: 180 });
+    const collapsedViewer = await page.addStyleTag({
+      content: "main { flex: none !important; height: 0 !important; min-height: 0 !important; }",
+    });
     const height = () =>
       page.locator("main canvas").evaluate((canvas) => canvas.parentElement!.clientHeight);
     await expect.poll(height).toBe(0);
     releaseMesh();
     await page.waitForLoadState("networkidle");
-    await page.setViewportSize({ width: 375, height: 812 });
+    await collapsedViewer.evaluate((style) => style.remove());
     await expect.poll(height).toBeGreaterThan(0);
     await expect(loading).toHaveCount(0);
     await expect(page.getByRole("button", { name: /select a part/ })).toBeEnabled();

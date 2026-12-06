@@ -21,26 +21,28 @@ interface Props {
 
 export function StatusBar({ mode, battery, children }: Props) {
   return (
-    <div className="flex items-center gap-3 px-4 py-2 bg-slate-900 border-b border-slate-800">
-      <div className="text-duck-400 font-bold tracking-wide truncate min-w-0">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 bg-slate-900 border-b border-slate-800 sm:px-4">
+      <div className="w-full min-w-0 text-duck-400 font-bold tracking-wide truncate sm:w-auto">
         🤖 Open Duck Mini Viewer
       </div>
 
-      {mode &&
-        (mode === "estop" ? (
-          <span className="shrink-0 px-2 py-0.5 rounded bg-red-600/20 border border-red-500 text-red-300 text-xs font-bold tracking-wide animate-pulse">
-            E-STOP
-          </span>
-        ) : (
-          <div className="flex items-center gap-2 shrink-0">
-            <span className={`w-2.5 h-2.5 rounded-full ${COLOR[mode]}`} />
-            <span className="text-sm">{mode}</span>
-          </div>
-        ))}
+      <div className="flex shrink-0 items-center gap-3">
+        {mode &&
+          (mode === "estop" ? (
+            <span className="shrink-0 px-2 py-0.5 rounded bg-red-600/20 border border-red-500 text-red-300 text-xs font-bold tracking-wide animate-pulse">
+              E-STOP
+            </span>
+          ) : (
+            <div className="flex items-center gap-2 shrink-0">
+              <span className={`w-2.5 h-2.5 rounded-full ${COLOR[mode]}`} />
+              <span className="text-sm">{mode}</span>
+            </div>
+          ))}
 
-      {battery && <BatteryPill battery={battery} />}
+        {battery && <BatteryPill battery={battery} />}
+      </div>
 
-      <div className="ml-auto flex items-center gap-3 shrink-0">
+      <div className="ml-auto flex items-center gap-2 shrink-0 sm:gap-3">
         {children}
         <a
           href="https://github.com/mertcookimg/Open_Duck_Mini_Viewer"

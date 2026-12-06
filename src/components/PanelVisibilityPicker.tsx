@@ -23,10 +23,12 @@ export const PANEL_LABELS: Record<PanelKey, string> = {
   jointTable: "Joint Table",
   poseEditor: "Pose Editor",
   viewer: "3D Viewer",
-  operator: "Operator",
+  operator: "Control",
   color: "Color",
   help: "Help",
 };
+
+const PANEL_KEYS = Object.keys(PANEL_LABELS) as PanelKey[];
 
 export const DEFAULT_PANELS: PanelVisibility = {
   battery: false,
@@ -41,31 +43,9 @@ export const DEFAULT_PANELS: PanelVisibility = {
 };
 
 export const PANEL_PRESETS: Record<string, PanelVisibility> = {
-  "All panels": { ...DEFAULT_PANELS },
-  "Trends + 3D": {
+  Default: { ...DEFAULT_PANELS },
+  Control: {
     battery: false,
-    imu: false,
-    jointTrends: true,
-    jointTable: false,
-    poseEditor: true,
-    viewer: true,
-    operator: false,
-    color: false,
-    help: false,
-  },
-  "Telemetry only": {
-    battery: true,
-    imu: true,
-    jointTrends: true,
-    jointTable: true,
-    poseEditor: true,
-    viewer: false,
-    operator: false,
-    color: false,
-    help: false,
-  },
-  "Operate + 3D": {
-    battery: true,
     imu: false,
     jointTrends: false,
     jointTable: false,
@@ -73,7 +53,7 @@ export const PANEL_PRESETS: Record<string, PanelVisibility> = {
     viewer: true,
     operator: true,
     color: false,
-    help: true,
+    help: false,
   },
 };
 
@@ -90,7 +70,9 @@ interface Props {
  */
 export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPreset }: Props) {
   const [open, setOpen] = useState(false);
-  const [activePresetName, setActivePresetName] = useState("All panels");
+  const activePresetName = Object.entries(PANEL_PRESETS).find(([, preset]) =>
+    PANEL_KEYS.every((key) => panels[key] === preset[key]),
+  )?.[0];
   const rootRef = useRef<HTMLDivElement>(null);
   const visibleCount = Object.values(panels).filter(Boolean).length;
   const total = Object.keys(panels).length;
@@ -138,33 +120,37 @@ export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPrese
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 z-50 w-72 max-w-[calc(100vw-1.5rem)] bg-slate-900/95 backdrop-blur border border-slate-700 rounded-lg shadow-xl p-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-1">
+        <div className="absolute right-0 top-full mt-2 z-50 w-72 max-w-[calc(100vw-3rem)] bg-slate-900/95 backdrop-blur border border-slate-700 rounded-lg shadow-xl p-3 space-y-2">
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label="Panel presets"
+          >
             <span className="text-[10px] text-slate-500 mr-1 w-full">Presets</span>
             {Object.entries(PANEL_PRESETS).map(([name, preset]) => (
               <button
                 key={name}
                 type="button"
-                onClick={() => {
-                  onApplyPreset(preset);
-                  setActivePresetName(name);
-                }}
+                onClick={() => onApplyPreset(preset)}
+                aria-pressed={activePresetName === name}
                 className={activePresetName === name ? active : btn}
               >
                 {name}
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-1">
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label="Visible panels"
+          >
             <span className="text-[10px] text-slate-500 mr-1 w-full">Panels</span>
-            {(Object.keys(PANEL_LABELS) as PanelKey[]).map((key) => (
+            {PANEL_KEYS.map((key) => (
               <button
                 key={key}
                 type="button"
-                onClick={() => {
-                  onToggle(key);
-                  setActivePresetName("Custom");
-                }}
+                onClick={() => onToggle(key)}
+                aria-pressed={panels[key]}
                 className={panels[key] ? active : btn}
               >
                 {PANEL_LABELS[key]}
@@ -172,24 +158,10 @@ export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPrese
             ))}
           </div>
           <div className="flex items-center gap-1 pt-1 border-t border-slate-800">
-            <button
-              type="button"
-              onClick={() => {
-                onSetAll(true);
-                setActivePresetName("All panels");
-              }}
-              className={btn}
-            >
+            <button type="button" onClick={() => onSetAll(true)} className={btn}>
               All on
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                onSetAll(false);
-                setActivePresetName("Custom");
-              }}
-              className={btn}
-            >
+            <button type="button" onClick={() => onSetAll(false)} className={btn}>
               All off
             </button>
           </div>

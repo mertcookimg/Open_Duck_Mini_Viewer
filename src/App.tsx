@@ -50,6 +50,9 @@ function randomVibrantHex(): string {
 export default function App() {
   const { tele, jointHistory } = useTelemetry();
   const [panels, setPanels] = usePanelVisibility();
+  const hasLeftContent = panels.battery || panels.imu || panels.jointTrends || panels.jointTable;
+  const hasRightContent = panels.poseEditor || panels.operator || panels.color || panels.help;
+  const visibleSideCount = Number(hasLeftContent) + Number(hasRightContent);
   const {
     backend,
     physics,
@@ -109,10 +112,7 @@ export default function App() {
   const [paintColor, setPaintColor] = useState("#facc15");
   const [colorOverrides, setColorOverrides] = useColorOverrides();
   const [columnWidths, setColumnWidths] = useColumnWidths();
-  // Track viewport width so we can shrink the side columns on small
-  // screens even if the saved widths would otherwise crowd the viewer
-  // out. Without this, a saved 280 + 280 layout becomes unusable on a
-  // 400 px phone.
+  // Fit visible panels without overwriting the user's saved column widths.
   const [viewportWidth, setViewportWidth] = useState(
     typeof window !== "undefined" ? window.innerWidth : 1280,
   );
@@ -129,7 +129,15 @@ export default function App() {
   }, []);
 
   const NARROW_BREAKPOINT_PX = 640;
-  const isNarrow = viewportWidth < NARROW_BREAKPOINT_PX;
+  const VIEWER_MIN_PX = 240;
+  // Each visible side adds a 4 px resizer and two 8 px gaps to the 24 px padding.
+  const LAYOUT_OVERHEAD_PX = 24 + 20 * visibleSideCount;
+  const isNarrow =
+    viewportWidth <
+    Math.max(
+      NARROW_BREAKPOINT_PX,
+      panels.viewer ? VIEWER_MIN_PX + MIN_SIDE_WIDTH * visibleSideCount + LAYOUT_OVERHEAD_PX : 0,
+    );
   const adjustLeftWidth = useCallback(
     (dx: number) =>
       setColumnWidths((w) => ({
@@ -236,50 +244,60 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [paintMode, exitPaint]);
 
-  // When the viewer is shown, each side column uses the resizable fixed
-  // width — but on small viewports we shrink them proportionally so the
-  // viewer keeps at least VIEWER_MIN_PX. Saved preferences stay intact
-  // and pop back when the window is enlarged. When the viewer is
-  // hidden, both sides flex-1 to share the row 50/50.
-  const VIEWER_MIN_PX = 240;
-  const LAYOUT_OVERHEAD_PX = 32; // root padding + gaps + 2 resizer handles
-  const SHRINK_FLOOR_PX = 120; // never shrink an aside below this on phones
+  // Reserve each visible panel's minimum, then share the remaining width
+  // according to saved sizes. Narrower layouts stack the panels instead.
   const effective = useMemo(() => {
-    const desired = columnWidths.left + columnWidths.right;
-    const budget = Math.max(
-      2 * SHRINK_FLOOR_PX,
-      viewportWidth - VIEWER_MIN_PX - LAYOUT_OVERHEAD_PX,
-    );
-    const scale = desired > budget ? budget / desired : 1;
+    const minimum = MIN_SIDE_WIDTH * visibleSideCount;
+    const leftExtra = hasLeftContent ? Math.max(0, columnWidths.left - MIN_SIDE_WIDTH) : 0;
+    const rightExtra = hasRightContent ? Math.max(0, columnWidths.right - MIN_SIDE_WIDTH) : 0;
+    const desiredExtra = leftExtra + rightExtra;
+    const budget = Math.max(minimum, viewportWidth - VIEWER_MIN_PX - LAYOUT_OVERHEAD_PX);
+    const scale = desiredExtra > 0 ? Math.min(1, (budget - minimum) / desiredExtra) : 0;
     return {
-      left: Math.max(SHRINK_FLOOR_PX, Math.round(columnWidths.left * scale)),
-      right: Math.max(SHRINK_FLOOR_PX, Math.round(columnWidths.right * scale)),
+      left: hasLeftContent ? MIN_SIDE_WIDTH + Math.floor(leftExtra * scale) : 0,
+      right: hasRightContent ? MIN_SIDE_WIDTH + Math.floor(rightExtra * scale) : 0,
     };
-  }, [columnWidths, viewportWidth]);
+  }, [
+    columnWidths,
+    viewportWidth,
+    hasLeftContent,
+    hasRightContent,
+    visibleSideCount,
+    LAYOUT_OVERHEAD_PX,
+  ]);
 
-  const VIEWER_MIN_VERT_PX = 200;
-  const LAYOUT_OVERHEAD_VERT_PX = toolbarHeight + 40; // toolbar + paddings + 2 resizers
-  const ROW_FLOOR_PX = 80;
+  // Paint tools can occupy 40% of the viewer; retain space for the camera controls.
+  const VIEWER_MIN_VERT_PX = paintMode ? 320 : 250;
   const effectiveRows = useMemo(() => {
-    const desired = rowHeights.top + rowHeights.bottom;
+    const minimum = MIN_ROW_HEIGHT * visibleSideCount;
+    const topExtra = hasLeftContent ? Math.max(0, rowHeights.top - MIN_ROW_HEIGHT) : 0;
+    const bottomExtra = hasRightContent ? Math.max(0, rowHeights.bottom - MIN_ROW_HEIGHT) : 0;
+    const desiredExtra = topExtra + bottomExtra;
     const budget = Math.max(
-      2 * ROW_FLOOR_PX,
-      viewportHeight - VIEWER_MIN_VERT_PX - LAYOUT_OVERHEAD_VERT_PX,
+      minimum,
+      viewportHeight - toolbarHeight - VIEWER_MIN_VERT_PX - LAYOUT_OVERHEAD_PX,
     );
-    const scale = desired > budget ? budget / desired : 1;
+    const scale = desiredExtra > 0 ? Math.min(1, (budget - minimum) / desiredExtra) : 0;
     return {
-      top: Math.max(ROW_FLOOR_PX, Math.round(rowHeights.top * scale)),
-      bottom: Math.max(ROW_FLOOR_PX, Math.round(rowHeights.bottom * scale)),
+      top: hasLeftContent ? MIN_ROW_HEIGHT + Math.floor(topExtra * scale) : 0,
+      bottom: hasRightContent ? MIN_ROW_HEIGHT + Math.floor(bottomExtra * scale) : 0,
     };
-  }, [rowHeights, viewportHeight, LAYOUT_OVERHEAD_VERT_PX]);
+  }, [
+    rowHeights,
+    viewportHeight,
+    toolbarHeight,
+    hasLeftContent,
+    hasRightContent,
+    visibleSideCount,
+    VIEWER_MIN_VERT_PX,
+    LAYOUT_OVERHEAD_PX,
+  ]);
   const leftAsideRef = useScrollEdges<HTMLElement>();
   const rightAsideRef = useScrollEdges<HTMLElement>();
   const sideColClass = "scroll-edges flex flex-col gap-3 overflow-y-auto";
   const leftStyle = panels.viewer ? { width: effective.left, flexShrink: 0 } : undefined;
   const rightStyle = panels.viewer ? { width: effective.right, flexShrink: 0 } : undefined;
   const sideExtraClass = panels.viewer ? "" : "flex-1 basis-0 min-w-0";
-  const hasLeftContent = panels.battery || panels.imu || panels.jointTrends || panels.jointTable;
-  const hasRightContent = panels.poseEditor || panels.operator || panels.color || panels.help;
 
   const leftPanels = effectiveTele ? (
     <>
@@ -476,12 +494,12 @@ export default function App() {
       </div>
 
       {isNarrow ? (
-        <div className="flex-1 flex flex-col gap-2 p-3 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 p-3 overflow-x-hidden overflow-y-auto">
           {hasLeftContent && (
             <section
               ref={leftAsideRef}
-              className="scroll-edges shrink-0 flex flex-col gap-3 overflow-y-auto"
-              style={{ height: effectiveRows.top }}
+              className={`scroll-edges flex flex-col gap-3 overflow-y-auto ${panels.viewer ? "shrink-0" : "flex-1"}`}
+              style={panels.viewer ? { height: effectiveRows.top } : { minHeight: MIN_ROW_HEIGHT }}
             >
               {leftPanels}
             </section>
@@ -490,7 +508,10 @@ export default function App() {
             <Resizer orientation="horizontal" onDelta={adjustTopHeight} />
           )}
           {panels.viewer && (
-            <main className="flex-1 min-h-0 bg-slate-900 rounded-lg overflow-hidden relative">
+            <main
+              className="flex-1 bg-slate-900 rounded-lg overflow-hidden relative"
+              style={{ minHeight: VIEWER_MIN_VERT_PX }}
+            >
               {viewerInner}
             </main>
           )}
@@ -500,8 +521,10 @@ export default function App() {
           {hasRightContent && (
             <section
               ref={rightAsideRef}
-              className="scroll-edges shrink-0 flex flex-col gap-3 overflow-y-auto"
-              style={{ height: effectiveRows.bottom }}
+              className={`scroll-edges flex flex-col gap-3 overflow-y-auto ${panels.viewer ? "shrink-0" : "flex-1"}`}
+              style={
+                panels.viewer ? { height: effectiveRows.bottom } : { minHeight: MIN_ROW_HEIGHT }
+              }
             >
               {rightPanels}
             </section>

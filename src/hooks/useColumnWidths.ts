@@ -11,7 +11,7 @@ export interface ColumnWidths {
 }
 
 const DEFAULT_WIDTHS: ColumnWidths = { left: 280, right: 280 };
-export const MIN_SIDE_WIDTH = 192;
+export const MIN_SIDE_WIDTH = 240;
 export const MAX_SIDE_WIDTH = 800;
 
 function isValid(w: unknown): w is ColumnWidths {
