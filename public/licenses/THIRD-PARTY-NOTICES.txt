@@ -51,7 +51,7 @@ tailwindcss@4.3.3 (MIT)
 three@0.169.0 (MIT)
 undici-types@8.9.0 (MIT)
 urdf-loader@0.12.7 (Apache-2.0)
-vite@8.3.5 (MIT)
+vite@8.3.7 (MIT)
 
 ==============================================================================
 
@@ -16081,10 +16081,10 @@ SHA-256: 12ab00e5637ce70e16be1f6693dfa5f9b7a4fe0f5f976a0329477d0c32d53e86
 
 ==============================================================================
 
-licenses/vite-8.3.5-LICENSE.md
-Used by: vite@8.3.5
-Source: https://registry.npmjs.org/vite/-/vite-8.3.5.tgz
-Revision: npm:vite@8.3.5
+licenses/vite-8.3.7-LICENSE.md
+Used by: vite@8.3.7
+Source: https://registry.npmjs.org/vite/-/vite-8.3.7.tgz
+Revision: npm:vite@8.3.7
 Path in source: package/LICENSE.md
 SHA-256: a22152baa1aef74402443008e767e7c689a524c0909d19b0431d97f5ab066a13
 

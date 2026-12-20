@@ -483,13 +483,13 @@
     },
     {
       "name": "vite",
-      "version": "8.3.5",
+      "version": "8.3.7",
       "license": "MIT",
       "documents": [
         {
-          "file": "licenses/vite-8.3.5-LICENSE.md",
-          "sourceUrl": "https://registry.npmjs.org/vite/-/vite-8.3.5.tgz",
-          "revision": "npm:vite@8.3.5",
+          "file": "licenses/vite-8.3.7-LICENSE.md",
+          "sourceUrl": "https://registry.npmjs.org/vite/-/vite-8.3.7.tgz",
+          "revision": "npm:vite@8.3.7",
           "sha256": "a22152baa1aef74402443008e767e7c689a524c0909d19b0431d97f5ab066a13",
           "sourcePath": "package/LICENSE.md"
         }
