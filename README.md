@@ -12,9 +12,7 @@ bipedal duck robot. Explore its poses and CAD in **Animation** mode, or run the
 official pretrained walking policy with MuJoCo physics in **Physics Simulation**
 mode — all in the browser, no Python, training, or hardware required.
 
-https://github.com/user-attachments/assets/1ceee8f6-930f-4648-9927-6d90fd00f1fb
-
-https://github.com/user-attachments/assets/b1672739-f940-46d8-9979-466d273f56a1
+![Open Duck Mini walks forward, turns, and stops in Physics Simulation.](docs/demo.gif)
 
 > 🌐 **Live demo:** https://mertcookimg.github.io/Open_Duck_Mini_Viewer/
 > _Published from `main` after GitHub Actions checks pass._
@@ -22,6 +20,14 @@ https://github.com/user-attachments/assets/b1672739-f940-46d8-9979-466d273f56a1
 ---
 
 ## What you can do
+
+|                                  Track joint angles during a dance                                  |                               Turn and tilt the head in Pose Editor                               |
+| :-------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------: |
+| ![Joint Trends plots the leg, head, and antenna angles as the robot dances.](docs/joint-trends.gif) |   ![Dragging the yaw and roll sliders turns and tilts the robot's head.](docs/pose-editor.gif)    |
+|                                   **Follow the cursor with Look**                                   |                             **Recolour individual parts with Paint**                              |
+|                  ![The robot turns its head to follow the pointer.](docs/look.gif)                  | ![Paint changes the head and body colours, then Reset all restores the defaults.](docs/paint.gif) |
+|                                 **Separate CAD parts with Explode**                                 |                               **Compare wireframe and X-ray views**                               |
+|   ![The Explode slider separates the parts and brings them back together.](docs/cad-explode.gif)    |   ![The view switches from solid to wireframe and X-ray as the camera rotates.](docs/x-ray.gif)   |
 
 - 🕹 **Drive it** with a virtual joystick or `WASD` / `QE`
 - 🦆 **Physics Simulation** — run the pretrained ONNX policy with simulated ground contact
