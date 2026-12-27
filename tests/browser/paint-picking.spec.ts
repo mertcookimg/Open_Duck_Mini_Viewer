@@ -65,6 +65,18 @@ for (const backend of ["Animation", "Physics Simulation"] as const) {
       await expect.poll(() => colors(page)).toEqual({ [link]: "#3b82f6" });
       await expect(targetLabel).toContainText("Selected");
       await expect(targetLabel).toHaveAttribute("title", link);
+
+      const reset = page.getByTitle("Restore the last-clicked part to its original colour");
+      await reset.click();
+      await expect.poll(() => colors(page)).toEqual({});
+      const code = page.getByRole("textbox", { name: "Paint color hex code" });
+      await code.focus();
+      await code.press("Tab");
+      await expect(reset).toBeDisabled();
+      await expect.poll(() => colors(page)).toEqual({});
+      await code.fill("aabbcc");
+      await code.press("Tab");
+      await expect.poll(() => colors(page)).toEqual({ [link]: "#aabbcc" });
     });
 
     test("a tap paints its pointerdown target even when the camera moves before release", async ({
@@ -77,16 +89,21 @@ for (const backend of ["Animation", "Physics Simulation"] as const) {
       const [link] = Object.keys(initial);
       await resetColors(page);
 
-      await page.mouse.move(target.x, target.y);
-      await page.mouse.down();
-      try {
-        // Camera shortcuts leave the pointer stationary, so this remains a
-        // valid short tap. The zoom puts another part or empty space under it.
-        await page.keyboard.press("7");
-        for (let step = 0; step < 16; step++) await page.keyboard.press("-");
-      } finally {
-        await page.mouse.up();
-      }
+      // Run the view change after the canvas picks the part. A single real
+      // click avoids 17 browser round trips inside the 600 ms tap window.
+      await page.evaluate(() => {
+        window.addEventListener(
+          "pointerdown",
+          () => {
+            const press = (key: string) =>
+              window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+            press("7");
+            for (let step = 0; step < 16; step++) press("-");
+          },
+          { once: true },
+        );
+      });
+      await page.mouse.click(target.x, target.y);
       await expect.poll(() => colors(page)).toEqual(initial);
 
       // Prove the camera change matters: re-picking the release position would

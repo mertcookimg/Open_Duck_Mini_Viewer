@@ -1,13 +1,11 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-export interface Velocity {
-  vx: number;
-  vy: number;
-  wz: number;
-}
+import type { Velocity } from "../types";
+import { boundedAxis, driveAxis, hasVelocityInput } from "../robot/velocity.ts";
 
-const bounded = (value: number) => (Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0);
+export const isMoving = (velocity: Velocity) =>
+  hasVelocityInput(velocity.vx, velocity.vy, velocity.wz);
 
 /** Each input source keeps its own state; releasing one never erases another. */
 export function composeVelocity(
@@ -17,8 +15,8 @@ export function composeVelocity(
 ): Velocity {
   // Same-direction inputs saturate at full speed; opposing inputs cancel.
   return {
-    vx: bounded(Number(keys.has("w")) - Number(keys.has("s")) + bounded(move.y)),
-    vy: bounded(Number(keys.has("d")) - Number(keys.has("a")) + bounded(move.x)),
-    wz: bounded(Number(keys.has("e")) - Number(keys.has("q")) + bounded(turn)),
+    vx: driveAxis(Number(keys.has("w")) - Number(keys.has("s")) + boundedAxis(move.y)),
+    vy: driveAxis(Number(keys.has("d")) - Number(keys.has("a")) + boundedAxis(move.x)),
+    wz: driveAxis(Number(keys.has("e")) - Number(keys.has("q")) + boundedAxis(turn)),
   };
 }

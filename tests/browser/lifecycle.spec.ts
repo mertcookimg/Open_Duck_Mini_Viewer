@@ -2,47 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test, type Page } from "@playwright/test";
-import type { Telemetry } from "../../src/types";
-
-declare global {
-  interface Window {
-    __simulation: {
-      snapshot: Telemetry | null;
-      activeWorkers: number;
-      createdWorkers: number;
-    };
-  }
-}
-
-async function observeWorker(page: Page) {
-  await page.addInitScript(() => {
-    const NativeWorker = window.Worker;
-    window.__simulation = { snapshot: null, activeWorkers: 0, createdWorkers: 0 };
-    window.Worker = class extends NativeWorker {
-      private live = true;
-
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options);
-        window.__simulation.activeWorkers++;
-        window.__simulation.createdWorkers++;
-        window.__simulation.snapshot = null;
-        this.addEventListener("message", (event) => {
-          if (this.live && event.data?.type === "snapshot") {
-            window.__simulation.snapshot = event.data.telemetry;
-          }
-        });
-      }
-
-      terminate() {
-        if (this.live) {
-          this.live = false;
-          window.__simulation.activeWorkers--;
-        }
-        super.terminate();
-      }
-    };
-  });
-}
+import { observeSimulation } from "../support/observeSimulation";
 
 async function expectSimulationState(page: Page, state: "paused" | "running") {
   await expect
@@ -53,7 +13,7 @@ async function expectSimulationState(page: Page, state: "paused" | "running") {
 }
 
 test.beforeEach(async ({ page }) => {
-  await observeWorker(page);
+  await observeSimulation(page);
 });
 
 test("a failed model download shows an error and retries with one fresh worker", async ({
@@ -87,6 +47,35 @@ test("a failed model download shows an error and retries with one fresh worker",
   expect(await page.evaluate(() => window.__simulation.activeWorkers)).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("the policy loads alongside the scene and a failed scene closes the worker", async ({
+  page,
+  context,
+}) => {
+  let policyRequested = false;
+  let sceneRequested = false;
+  context.on("request", (request) => {
+    if (request.url().endsWith("/policy.onnx")) policyRequested = true;
+  });
+  let releaseScene!: () => void;
+  const heldScene = new Promise<void>((resolve) => {
+    releaseScene = resolve;
+  });
+  await context.route("**/simulation/open-duck-v2/scene.xml", async (route) => {
+    sceneRequested = true;
+    await heldScene;
+    await route.fulfill({ status: 503, body: "unavailable" });
+  });
+  await page.goto("./");
+  try {
+    await page.getByRole("button", { name: "Physics Simulation", exact: true }).click();
+    await expect.poll(() => sceneRequested && policyRequested, { timeout: 60_000 }).toBe(true);
+  } finally {
+    releaseScene();
+  }
+  await expect(page.getByRole("button", { name: "Retry Physics Simulation" })).toBeEnabled();
+  expect(await page.evaluate(() => window.__simulation.activeWorkers)).toBe(0);
 });
 
 test("switching to Animation cancels a pending model load before starting another", async ({

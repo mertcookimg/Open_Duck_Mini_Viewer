@@ -3,6 +3,33 @@
 
 import { expect, test } from "@playwright/test";
 
+test("the initial CAD view uploads shared vertex buffers only once", async ({ page }) => {
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const upload = gl.bufferData;
+    let bytes = 0;
+    gl.bufferData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      const [target, source] = args;
+      if (target === this.ARRAY_BUFFER && ArrayBuffer.isView(source)) {
+        bytes += source.byteLength;
+        if (this.canvas instanceof HTMLCanvasElement) {
+          this.canvas.dataset.vertexBytes = String(bytes);
+        }
+      }
+      return Reflect.apply(upload, this, args);
+    };
+  });
+  await page.goto("./");
+  await expect(page.getByRole("button", { name: /select a part/ })).toBeEnabled();
+  const bytes = await page
+    .locator("main canvas")
+    .evaluate((canvas) => Number(canvas.dataset.vertexBytes));
+  // The 45 unique STLs need ~30 MiB. Per-instance uploads for 131 parts
+  // used ~168 MiB. Allow room for helpers without relying on frame timings.
+  expect(bytes).toBeGreaterThan(0);
+  expect(bytes).toBeLessThan(40 * 1024 * 1024);
+});
+
 test("a failed STL download remains visible after the other CAD assets finish loading", async ({
   page,
 }) => {
@@ -13,8 +40,7 @@ test("a failed STL download remains visible after the other CAD assets finish lo
   });
   await page.goto("./");
   await expect(page.getByText("Could not load the robot", { exact: true })).toBeVisible();
-  // LoadingManager.onLoad runs after the final successful or failed asset.
-  // It must not turn a partial CAD load back into a ready viewer.
+  // Later successful downloads must not clear the error.
   await page.waitForLoadState("networkidle");
   expect(failedMesh).toBe(true);
   await expect(page.getByText("Could not load the robot", { exact: true })).toBeVisible();

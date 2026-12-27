@@ -1,24 +1,17 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import type * as THREE from "three";
 import type { InspectMode, MeshInfo } from "./types";
-import { RENDER_ORDER_XRAY } from "./config";
+import { RENDER_ORDER_XRAY } from "./config.ts";
 
 export function applyMaterialMode(infos: MeshInfo[], mode: InspectMode): void {
   for (const info of infos) {
-    const orig = info.origMaterial;
-    const mats = Array.isArray(info.mesh.material) ? info.mesh.material : [info.mesh.material];
-    for (const raw of mats) {
-      const mat = raw as THREE.Material & {
-        wireframe?: boolean;
-        opacity?: number;
-      };
+    for (const { material: mat, original: orig } of info.materials) {
       switch (mode) {
         case "solid":
           mat.opacity = orig.opacity;
           mat.transparent = orig.transparent;
-          mat.wireframe = false;
+          mat.wireframe = orig.wireframe;
           mat.depthTest = orig.depthTest;
           mat.depthWrite = orig.depthWrite;
           break;
@@ -46,6 +39,6 @@ export function applyMaterialMode(infos: MeshInfo[], mode: InspectMode): void {
       }
       mat.needsUpdate = true;
     }
-    info.mesh.renderOrder = mode === "xray" ? RENDER_ORDER_XRAY : orig.renderOrder;
+    info.mesh.renderOrder = mode === "xray" ? RENDER_ORDER_XRAY : info.originalRenderOrder;
   }
 }

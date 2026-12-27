@@ -1,59 +1,80 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useRef } from "react";
+import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 
 interface Props {
-  onDelta: (d: number) => void;
-  orientation?: "vertical" | "horizontal";
+  label: string;
+  size: number;
+  min: number;
+  max: number;
+  trailing?: boolean;
+  onSize: (value: number) => void;
+  orientation: "vertical" | "horizontal";
 }
 
-/**
- * Slim drag handle that sits between two flex children. Uses pointer
- * capture so the drag continues even if the cursor leaves the handle.
- * Tints with the duck-yellow accent on hover/active so users discover
- * it's interactive.
- */
-export function Resizer({ onDelta, orientation = "vertical" }: Props) {
-  const activeRef = useRef(false);
-  const isHorizontal = orientation === "horizontal";
+/** Pointer capture keeps the resize local, even if the handle disappears
+ * during a drag. Use CSS pixels for mouse, touch and pen alike. */
+export function Resizer({ onSize, orientation, label, size, min, max, trailing }: Props) {
+  const horizontal = orientation === "horizontal";
+  const direction = trailing ? -1 : 1;
+  const drag = useRef<{ id: number; position: number; size: number } | null>(null);
+  const resize = (requested: number) => {
+    const next = Math.max(min, Math.min(max, Math.round(requested)));
+    if (next !== size) onSize(next);
+  };
+  const coordinate = (event: PointerEvent) => (horizontal ? event.clientY : event.clientX);
 
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
-    activeRef.current = true;
-    document.body.style.cursor = isHorizontal ? "row-resize" : "col-resize";
-    // Disable text selection during the drag so dragging through the
-    // viewer or panel labels doesn't accidentally select content.
-    document.body.style.userSelect = "none";
+  const onKeyDown = (event: KeyboardEvent) => {
+    const forward = horizontal ? "ArrowDown" : "ArrowRight";
+    const backward = horizontal ? "ArrowUp" : "ArrowLeft";
+    const step = (event.shiftKey ? 40 : 10) * direction;
+    if (event.key === "Home") resize(min);
+    else if (event.key === "End") resize(max);
+    else if (event.key === forward) resize(size + step);
+    else if (event.key === backward) resize(size - step);
+    else return;
+    event.preventDefault();
   };
 
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!activeRef.current) return;
-    const delta = isHorizontal ? e.movementY : e.movementX;
-    if (delta !== 0) onDelta(delta);
+  const begin = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || drag.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { id: event.pointerId, position: coordinate(event), size };
   };
 
-  const release = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!activeRef.current) return;
-    activeRef.current = false;
-    e.currentTarget.releasePointerCapture(e.pointerId);
-    document.body.style.cursor = "";
-    document.body.style.userSelect = "";
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id !== event.pointerId) return;
+    const delta = coordinate(event) - drag.current.position;
+    resize(drag.current.size + direction * delta);
+  };
+
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id === event.pointerId) drag.current = null;
   };
 
   return (
     <div
       role="separator"
-      aria-orientation={isHorizontal ? "horizontal" : "vertical"}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={release}
-      onPointerCancel={release}
+      aria-orientation={orientation}
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={size}
+      aria-valuetext={`${size} pixels`}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerDown={begin}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
       className={
-        (isHorizontal ? "h-1 cursor-row-resize" : "w-1 cursor-col-resize") +
-        " shrink-0 bg-slate-800 hover:bg-duck-500/50 active:bg-duck-500/70 rounded transition-colors"
+        (horizontal
+          ? "h-1 cursor-row-resize after:-inset-y-2"
+          : "w-1 cursor-col-resize after:-inset-x-2") +
+        " relative after:absolute after:inset-0 touch-none select-none shrink-0 focus-visible:bg-duck-400 bg-slate-800 hover:bg-duck-500/50 active:bg-duck-500/70 rounded transition-colors"
       }
     />
   );

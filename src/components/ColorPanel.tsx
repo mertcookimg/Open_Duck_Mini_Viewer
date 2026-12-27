@@ -1,7 +1,7 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { LinkPicker, Swatch } from "./LinkPicker";
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
 
 const DEFAULT_PICKER = "#94a3b8"; // slate-400 — neutral starting swatch
 
-export function ColorPanel({
+export const ColorPanel = memo(function ColorPanel({
   linkNames,
   linkDefaults,
   selectedLink,
@@ -103,9 +103,7 @@ export function ColorPanel({
         <input
           type="color"
           value={displayedColor ?? DEFAULT_PICKER}
-          onInput={(e) =>
-            selectedLink && onSetColor(selectedLink, (e.target as HTMLInputElement).value)
-          }
+          onInput={(e) => selectedLink && onSetColor(selectedLink, e.currentTarget.value)}
           disabled={!selectedLink}
           className="w-8 h-7 bg-transparent border border-slate-700 rounded cursor-pointer disabled:opacity-40"
           title="Pick a color for the selected part"
@@ -135,7 +133,7 @@ export function ColorPanel({
           <input
             type="color"
             value={bulkColor}
-            onInput={(e) => setBulkColor((e.target as HTMLInputElement).value)}
+            onInput={(e) => setBulkColor(e.currentTarget.value)}
             disabled={linkNames.length === 0}
             className="w-8 h-7 bg-transparent border border-slate-700 rounded cursor-pointer disabled:opacity-40"
             title="Pick a color to apply to every part"
@@ -169,4 +167,4 @@ export function ColorPanel({
       )}
     </div>
   );
-}
+});

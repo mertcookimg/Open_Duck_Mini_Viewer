@@ -7,10 +7,6 @@ import fixture from "../fixtures/duck-policy.json" with { type: "json" };
 test("browser ONNX and physics match native fixtures and walk for 20 simulated seconds", async ({
   page,
 }) => {
-  test.skip(
-    Boolean(process.env.PAGES_TEST),
-    "Source-module parity runs against the development server.",
-  );
   await page.goto("/");
   const result = await page.evaluate(async (reference) => {
     const modulePath = "/src/simulation/engine.ts";
@@ -65,7 +61,7 @@ test("browser ONNX and physics match native fixtures and walk for 20 simulated s
       engine.reset();
       await engine.step();
       const resetError = Math.max(
-        ...fixtureFirst(reference).map((v, i) => Math.abs(v - engine.data.qpos[i])),
+        ...reference.samples[0].qpos.map((v, i) => Math.abs(v - engine.data.qpos[i])),
       );
       return {
         maxActionError,
@@ -77,9 +73,6 @@ test("browser ONNX and physics match native fixtures and walk for 20 simulated s
       };
     } finally {
       await engine.dispose();
-    }
-    function fixtureFirst(data: typeof reference) {
-      return data.samples[0].qpos;
     }
   }, fixture);
   console.log("Native/browser validation:", JSON.stringify(result));

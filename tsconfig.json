@@ -18,5 +18,5 @@
     "resolveJsonModule": true,
     "esModuleInterop": true
   },
-  "include": ["src"]
+  "include": ["src", "tests/**/*.ts", "playwright*.ts", "vite.config.ts"]
 }

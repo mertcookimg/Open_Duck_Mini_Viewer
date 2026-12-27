@@ -1,11 +1,9 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Command } from "../types";
-import type { Velocity } from "../hooks/useVelocityControl";
+import { MOTION_NAMES, type MotionName } from "../robot";
+import type { Velocity } from "../types";
 import { Joystick } from "./Joystick";
-
-const MOTIONS = ["stand", "home", "bow", "wave", "headbang", "dance"] as const;
 
 export function ControlPanel({
   estopOn,
@@ -22,13 +20,13 @@ export function ControlPanel({
   inputEpoch = 0,
 }: {
   estopOn: boolean;
-  activeMotion?: string | null;
+  activeMotion?: MotionName | null;
   /** Current commanded velocity (keyboard or joystick) — owned by useVelocityControl. */
   vel: Velocity;
   onMove: (x: number, y: number) => void;
   onTurn: (x: number, y: number) => void;
   onEstop: () => void;
-  onMotion: (name: Extract<Command, { kind: "motion" }>["name"]) => void;
+  onMotion: (name: MotionName) => void;
   physics?: boolean;
   driveDisabled?: boolean;
   motionsDisabled?: boolean;
@@ -37,10 +35,23 @@ export function ControlPanel({
 }) {
   const motionBtn = "py-2 rounded text-sm capitalize disabled:opacity-40 ";
   return (
-    <div className="bg-slate-900 rounded-lg p-3 space-y-3">
-      <div className="text-xs uppercase text-slate-400">Control</div>
+    <div className="bg-slate-900 rounded-lg p-2 space-y-2 sm:p-3 sm:space-y-3">
+      <div className="flex items-center gap-2">
+        <span className="text-xs uppercase text-slate-400">Control</span>
+        <button
+          type="button"
+          onClick={onEstop}
+          className={`min-h-11 flex-1 rounded px-2 py-2 text-xs font-bold tracking-wide ${
+            estopOn
+              ? "bg-amber-500 hover:bg-amber-400 text-slate-900"
+              : "bg-rose-700 hover:bg-rose-600 text-white"
+          }`}
+        >
+          {estopOn ? "RELEASE E-STOP" : "EMERGENCY STOP"}
+        </button>
+      </div>
 
-      <div className="flex flex-wrap gap-4 justify-around">
+      <div className="grid grid-cols-2 justify-items-center gap-2">
         <Joystick
           key={`move-${inputEpoch}`}
           label="MOVE (W/A/S/D)"
@@ -58,7 +69,7 @@ export function ControlPanel({
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        {MOTIONS.map((name) => (
+        {MOTION_NAMES.map((name) => (
           <button
             key={name}
             disabled={estopOn || motionsDisabled}
@@ -91,17 +102,6 @@ export function ControlPanel({
           E-stop engaged — movement and motions are ignored until released.
         </div>
       )}
-
-      <button
-        onClick={onEstop}
-        className={`w-full py-3 rounded font-bold tracking-wide ${
-          estopOn
-            ? "bg-amber-500 hover:bg-amber-400 text-slate-900"
-            : "bg-rose-600 hover:bg-rose-500"
-        }`}
-      >
-        {estopOn ? "RELEASE E-STOP" : "EMERGENCY STOP"}
-      </button>
     </div>
   );
 }

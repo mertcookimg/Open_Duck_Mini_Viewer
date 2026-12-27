@@ -1,17 +1,8 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import type { BasePose, Imu, JointState, Odom } from "../../types";
-
-interface VisualState {
-  joints: JointState[];
-  imu?: Imu;
-  odom?: Odom | null;
-  feet?: [boolean, boolean] | null;
-  basePose?: BasePose | null;
-  animationPose?: BasePose | null;
-  footPositions?: [[number, number, number], [number, number, number]] | null;
-}
+import type { BasePose } from "../../types";
+import type { VisualState } from "./types";
 
 type Value = number | string | boolean | undefined;
 

@@ -1,61 +1,15 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
-
-export type PanelKey =
-  | "battery"
-  | "imu"
-  | "jointTrends"
-  | "jointTable"
-  | "poseEditor"
-  | "viewer"
-  | "operator"
-  | "color"
-  | "help";
-
-export type PanelVisibility = Record<PanelKey, boolean>;
-
-export const PANEL_LABELS: Record<PanelKey, string> = {
-  battery: "Battery",
-  imu: "IMU",
-  jointTrends: "Joint Trends",
-  jointTable: "Joint Table",
-  poseEditor: "Pose Editor",
-  viewer: "3D Viewer",
-  operator: "Control",
-  color: "Color",
-  help: "Help",
-};
-
-const PANEL_KEYS = Object.keys(PANEL_LABELS) as PanelKey[];
-
-export const DEFAULT_PANELS: PanelVisibility = {
-  battery: false,
-  imu: false,
-  jointTrends: false,
-  jointTable: false,
-  poseEditor: true,
-  viewer: true,
-  operator: true,
-  color: true,
-  help: true,
-};
-
-export const PANEL_PRESETS: Record<string, PanelVisibility> = {
-  Default: { ...DEFAULT_PANELS },
-  Control: {
-    battery: false,
-    imu: false,
-    jointTrends: false,
-    jointTable: false,
-    poseEditor: false,
-    viewer: true,
-    operator: true,
-    color: false,
-    help: false,
-  },
-};
+import { memo } from "react";
+import { useDropdown } from "../hooks/useDropdown";
+import {
+  PANEL_KEYS,
+  PANEL_PRESETS,
+  PANELS,
+  type PanelKey,
+  type PanelVisibility,
+} from "../layout/panels";
 
 interface Props {
   panels: PanelVisibility;
@@ -68,35 +22,24 @@ interface Props {
  * "Panels" button + dropdown. Lives in the status bar so panel management
  * costs zero vertical space when closed. Closes on outside-click or Esc.
  */
-export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPreset }: Props) {
-  const [open, setOpen] = useState(false);
+export const PanelVisibilityPicker = memo(function PanelVisibilityPicker({
+  panels,
+  onToggle,
+  onSetAll,
+  onApplyPreset,
+}: Props) {
+  const { open, setOpen, rootRef, triggerRef } = useDropdown();
   const activePresetName = Object.entries(PANEL_PRESETS).find(([, preset]) =>
     PANEL_KEYS.every((key) => panels[key] === preset[key]),
   )?.[0];
-  const rootRef = useRef<HTMLDivElement>(null);
-  const visibleCount = Object.values(panels).filter(Boolean).length;
-  const total = Object.keys(panels).length;
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const visibleCount = PANEL_KEYS.filter((key) => panels[key]).length;
+  const total = PANEL_KEYS.length;
 
   const btn =
-    "px-2 py-1 rounded text-[10px] border bg-slate-800 border-slate-700 " +
+    "pointer-coarse:min-h-9 px-2 py-1 rounded text-[11px] border bg-slate-800 border-slate-700 " +
     "text-slate-300 hover:bg-slate-700";
-  const active = "px-2 py-1 rounded text-[10px] border bg-duck-600 border-duck-500 text-white";
+  const active =
+    "pointer-coarse:min-h-9 px-2 py-1 rounded text-[11px] border bg-duck-600 border-duck-500 text-white";
 
   return (
     <div ref={rootRef} className="relative shrink-0">
@@ -104,7 +47,7 @@ export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPrese
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        aria-haspopup="true"
+        ref={triggerRef}
         title="Show / hide panels"
         className={`inline-flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors ${
           open
@@ -120,7 +63,7 @@ export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPrese
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 z-50 w-72 max-w-[calc(100vw-3rem)] bg-slate-900/95 backdrop-blur border border-slate-700 rounded-lg shadow-xl p-3 space-y-2">
+        <div className="absolute right-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto z-50 w-72 max-w-[calc(100vw-3rem)] bg-slate-900/95 backdrop-blur border border-slate-700 rounded-lg shadow-xl p-3 space-y-2">
           <div
             className="flex flex-wrap items-center gap-1"
             role="group"
@@ -153,7 +96,7 @@ export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPrese
                 aria-pressed={panels[key]}
                 className={panels[key] ? active : btn}
               >
-                {PANEL_LABELS[key]}
+                {PANELS[key].label}
               </button>
             ))}
           </div>
@@ -169,4 +112,4 @@ export function PanelVisibilityPicker({ panels, onToggle, onSetAll, onApplyPrese
       )}
     </div>
   );
-}
+});

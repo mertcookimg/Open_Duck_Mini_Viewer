@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { robot, sendCommand } from "../robot";
-import type { BackendKind } from "../robot/backend";
-import type { Command, Telemetry } from "../types";
+import { robot, sendCommand, type BackendKind, type MotionName } from "../robot";
+import { controlAvailability } from "../robot/controlAvailability";
+import { isMoving } from "./velocityInputs";
+import type { Command, LookTarget, Telemetry } from "../types";
 import { usePoseOverrides } from "./usePoseOverrides";
 import { useVelocityControl } from "./useVelocityControl";
 
@@ -14,31 +15,30 @@ import { useVelocityControl } from "./useVelocityControl";
  * mode/motion selection or a sent drive command clears the draft. Disabling
  * the editor retains its values for re-enabling, in either backend.
  */
-export function useRobotControls(tele: Telemetry | null) {
+export function useRobotControls(tele: Telemetry | null, painting: boolean) {
   const [backend, setBackend] = useState<BackendKind>(() => robot.getBackend());
   const [switchingBackend, setSwitchingBackend] = useState(false);
   const [simulationError, setSimulationError] = useState<string | null>(null);
   const switchId = useRef(0);
   const pose = usePoseOverrides(tele);
-  const [lookMode, setLookMode] = useState(false);
-  const physics = backend === "physics";
-  const estopOn = tele?.mode === "estop";
-  const controller = tele?.simulation?.controller ?? "policy";
-  const simulationReady =
-    !switchingBackend &&
-    !simulationError &&
-    (tele?.simulation?.state === "paused" || tele?.simulation?.state === "running");
-  const canEditPose = !estopOn && (!physics || simulationReady);
-  const canDrive =
-    !switchingBackend && !estopOn && (!physics || tele?.simulation?.state === "running");
+  const [lookRequested, setLookRequested] = useState(false);
+  const availability = controlAvailability({
+    backend,
+    estop: tele?.mode === "estop",
+    simulation: tele?.simulation,
+    switching: switchingBackend,
+    error: simulationError,
+  });
+  const { physics, canDrive, canEditPose } = availability;
+  // Paint suspends gaze. A reset or backend switch still clears the request.
+  const lookMode = lookRequested && !painting && canEditPose;
 
   const releasePoseForDrive = useCallback(() => {
     if (physics) pose.clear();
   }, [physics, pose.clear]);
   const velocity = useVelocityControl(canDrive, releasePoseForDrive);
-  const hasDriveInput = velocity.vel.vx !== 0 || velocity.vel.vy !== 0 || velocity.vel.wz !== 0;
-  const canPlayMotion =
-    !estopOn && (!physics || (simulationReady && tele?.mode !== "walking" && !hasDriveInput));
+  const hasDriveInput = isMoving(velocity.vel);
+  const canPlayMotion = canEditPose && (!physics || (tele?.mode !== "walking" && !hasDriveInput));
   const effectiveTele = useMemo(
     () => (physics ? tele : pose.apply(tele)),
     [physics, pose.apply, tele],
@@ -57,20 +57,14 @@ export function useRobotControls(tele: Telemetry | null) {
   // the live backend too so queued events cannot edit after E-stop or a switch.
   const canControlNow = useCallback(() => {
     const current = robot.getControlState();
-    if (current.backend !== backend) return false;
-    return (
-      !current.estop &&
-      (!physics ||
-        current.simulation?.state === "running" ||
-        current.simulation?.state === "paused")
-    );
-  }, [backend, physics]);
+    return current.backend === backend && controlAvailability(current).canEditPose;
+  }, [backend]);
 
   const handleLook = useCallback(
-    (target: { yaw_deg: number; pitch_deg: number }) => {
-      if (canControlNow()) dispatch({ kind: "look", target });
+    (target: LookTarget) => {
+      if (lookMode && canControlNow()) dispatch({ kind: "look", target });
     },
-    [dispatch, canControlNow],
+    [dispatch, canControlNow, lookMode],
   );
   useEffect(() => {
     if (!lookMode) dispatch({ kind: "look", target: null });
@@ -84,7 +78,7 @@ export function useRobotControls(tele: Telemetry | null) {
     const request = ++switchId.current;
     velocity.reset();
     pose.clear();
-    setLookMode(false);
+    setLookRequested(false);
     setSimulationError(null);
     setBackend(next);
     setSwitchingBackend(true);
@@ -107,11 +101,11 @@ export function useRobotControls(tele: Telemetry | null) {
   const handleSimulationReset = () => {
     velocity.reset();
     pose.clear();
-    setLookMode(false);
+    setLookRequested(false);
     setSimulationError(null);
     dispatch({ kind: "simulation_reset" });
   };
-  const handleMotion = (name: Extract<Command, { kind: "motion" }>["name"]) => {
+  const handleMotion = (name: MotionName) => {
     // Check before resetting input, including held keys ahead of telemetry.
     if (
       !canPlayMotion ||
@@ -126,24 +120,20 @@ export function useRobotControls(tele: Telemetry | null) {
   };
   const handleEstop = () => {
     velocity.reset();
-    dispatch({ kind: "estop", engage: !estopOn });
+    dispatch({ kind: "estop", engage: !availability.estopOn });
+  };
+  const applyPose = (overrides: Record<string, number> | null) => {
+    pose.setEnabled(overrides !== null);
+    if (!physics) return;
+    if (overrides && (!pose.enabled || velocity.hasInput())) velocity.cancelForPose();
+    dispatch({ kind: "pose_override", overrides });
   };
   const handlePoseEnabled = (enabled: boolean) => {
-    if (!canEditPose || !canControlNow()) return;
-    pose.setEnabled(enabled);
-    if (physics) {
-      if (enabled) velocity.reset();
-      dispatch({ kind: "pose_override", overrides: enabled ? pose.getOverrides() : null });
-    }
+    if (canEditPose && canControlNow()) applyPose(enabled ? pose.getOverrides() : null);
   };
   const handlePoseOverride = (name: string, angle: number) => {
-    if (!canEditPose || !canControlNow()) return;
-    pose.setEnabled(true);
-    const overrides = pose.setOverride(name, angle);
-    if (physics) {
-      velocity.reset();
-      dispatch({ kind: "pose_override", overrides });
-    }
+    // A slider edit enables the draft and sends exactly one complete target.
+    if (canEditPose && canControlNow()) applyPose(pose.setOverride(name, angle));
   };
   const handleClearPose = () => {
     if (!canEditPose || !canControlNow()) return;
@@ -153,21 +143,13 @@ export function useRobotControls(tele: Telemetry | null) {
   const handleCenter = () => dispatch({ kind: "reset_odom" });
 
   return {
-    backend,
-    physics,
-    switchingBackend,
-    simulationError,
-    simulationReady,
-    estopOn,
-    controller,
-    canDrive,
+    availability,
     canPlayMotion,
-    canEditPose,
     velocity,
     pose,
     effectiveTele,
     lookMode,
-    setLookMode,
+    setLookRequested,
     handleBackendChange,
     handleSimulationPause,
     handleSimulationReset,
@@ -180,3 +162,5 @@ export function useRobotControls(tele: Telemetry | null) {
     handleCenter,
   };
 }
+
+export type RobotControls = ReturnType<typeof useRobotControls>;

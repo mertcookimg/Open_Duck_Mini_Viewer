@@ -1,6 +1,8 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
+import type { MotionName } from "./robot/motions";
+
 export type RobotMode = "idle" | "standing" | "walking" | "error" | "estop";
 
 export interface JointState {
@@ -63,7 +65,7 @@ export interface Telemetry {
   system?: SystemStat | null;
   feet?: [boolean, boolean] | null;
   /** Name of the motion currently driving the pose, if any. */
-  motion?: string | null;
+  motion?: MotionName | null;
   /** Active physical pose targets in degrees; null releases the pose editor. */
   poseOverrides?: Record<string, number> | null;
   /** Robot position and heading in the world frame. */
@@ -83,15 +85,28 @@ export interface JointConfig {
   in_urdf: boolean;
 }
 
+/** Normalized drive axes in [-1, 1]. Positive means forward, right and clockwise. */
+export interface Velocity {
+  vx: number;
+  vy: number;
+  wz: number;
+}
+
+/** Angles are degrees in the robot frame. A null command releases the target. */
+export interface LookTarget {
+  yaw_deg: number;
+  pitch_deg: number;
+}
+
 export type Command =
   | { kind: "simulation_pause"; paused: boolean }
   | { kind: "simulation_reset" }
   | { kind: "pose_override"; overrides: Record<string, number> | null }
-  | { kind: "velocity"; vx: number; vy: number; wz: number }
-  | { kind: "motion"; name: "stand" | "home" | "bow" | "wave" | "headbang" | "dance" }
+  | ({ kind: "velocity" } & Velocity)
+  | { kind: "motion"; name: MotionName }
   // Gaze target in the robot's frame; null releases the gaze and lets the
   // gait / motion drive the head again.
-  | { kind: "look"; target: { yaw_deg: number; pitch_deg: number } | null }
+  | { kind: "look"; target: LookTarget | null }
   // Re-zero the odometry origin (a software op on a real robot too, so it
   // stays legal even while e-stopped).
   | { kind: "reset_odom" }

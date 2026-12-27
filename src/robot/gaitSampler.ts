@@ -1,11 +1,12 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
+import { boundedAxis } from "./velocity.ts";
 import recorded from "./data/officialGait.json" with { type: "json" };
 
 type Vec3 = [number, number, number];
 
-export interface GaitProfile {
+interface GaitProfile {
   command: number[];
   jointCoefficients: number[][];
   bodyCoefficients: number[][];
@@ -39,8 +40,7 @@ export function sampleOfficialGait(phase: number, command: readonly number[]): G
     basis.push(Math.cos(harmonic * theta), Math.sin(harmonic * theta));
   }
   const axes = [0, 1, 2].map((axis) => {
-    const input = command[axis];
-    const value = Number.isFinite(input) ? Math.max(-1, Math.min(1, input)) : 0;
+    const value = boundedAxis(command[axis]);
     const lower = value < 0 ? -1 : 0;
     return { lower, fraction: value - lower };
   });

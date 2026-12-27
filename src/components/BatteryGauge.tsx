@@ -23,9 +23,14 @@ export function BatteryGauge({ battery, system }: Props) {
   );
 }
 
-function BatterySection({ battery }: { battery: Battery }) {
+export function batteryLevel(battery: Battery) {
   const pct = Math.max(0, Math.min(100, battery.percent));
   const colour = pct > 50 ? "bg-emerald-500" : pct > 20 ? "bg-amber-500" : "bg-rose-500";
+  return { pct, colour, low: pct <= 20 };
+}
+
+function BatterySection({ battery }: { battery: Battery }) {
+  const { pct, colour } = batteryLevel(battery);
   return (
     <div>
       <div className="flex items-baseline justify-between">

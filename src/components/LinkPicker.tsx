@@ -1,7 +1,8 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
+import { useMemo } from "react";
+import { useDropdown } from "../hooks/useDropdown";
 
 interface Props {
   links: string[];
@@ -9,53 +10,23 @@ interface Props {
   overrides: Record<string, string>;
   selected: string | null;
   onSelect: (link: string | null) => void;
-  disabled?: boolean;
-  placeholder?: string;
 }
 
-/**
- * Custom dropdown for picking a URDF link. Each row shows a colour swatch
- * (override or default) plus an "overridden" marker, and links are grouped
- * by their first underscore-prefix so the body / left / right / head halves
- * are easy to scan in long URDFs.
- */
-export function LinkPicker({
-  links,
-  defaults,
-  overrides,
-  selected,
-  onSelect,
-  disabled,
-  placeholder = "— select a part —",
-}: Props) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+const PLACEHOLDER = "— select a part —";
 
-  useEffect(() => {
-    if (!open) return;
-    const onDocPointer = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDocPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDocPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
+export function LinkPicker({ links, defaults, overrides, selected, onSelect }: Props) {
+  const { open, setOpen, rootRef, triggerRef, dismiss } = useDropdown();
   const selectedColor = selected ? (overrides[selected] ?? defaults[selected]) : undefined;
-  const groups = groupLinks(links);
+  const groups = useMemo(() => groupLinks(links), [links]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={rootRef} className="relative">
       <button
         type="button"
-        onClick={() => !disabled && setOpen((o) => !o)}
-        disabled={disabled || links.length === 0}
+        ref={triggerRef}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        disabled={links.length === 0}
         className={
           "w-full bg-slate-800 hover:bg-slate-700 rounded px-2 py-1.5 text-xs text-left " +
           "flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -72,7 +43,7 @@ export function LinkPicker({
             )}
           </>
         ) : (
-          <span className="text-slate-500 flex-1">{placeholder}</span>
+          <span className="text-slate-500 flex-1">{PLACEHOLDER}</span>
         )}
         <span className="text-slate-500 text-[10px]">{open ? "▴" : "▾"}</span>
       </button>
@@ -88,11 +59,11 @@ export function LinkPicker({
             type="button"
             onClick={() => {
               onSelect(null);
-              setOpen(false);
+              dismiss();
             }}
             className="w-full text-left px-2 py-1 text-[11px] text-slate-500 italic hover:bg-slate-800"
           >
-            {placeholder}
+            {PLACEHOLDER}
           </button>
           {groups.map(({ group, items }) => (
             <div key={group}>
@@ -109,7 +80,7 @@ export function LinkPicker({
                     type="button"
                     onClick={() => {
                       onSelect(name);
-                      setOpen(false);
+                      dismiss();
                     }}
                     className={
                       "w-full flex items-center gap-2 px-2 py-1 text-xs text-left " +

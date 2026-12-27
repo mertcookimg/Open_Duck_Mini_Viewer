@@ -5,8 +5,8 @@ import { useEffect, useRef } from "react";
 
 const SCROLLING_FADE_MS = 700;
 
-export function useScrollEdges<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
+export function useScrollEdges() {
+  const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -16,12 +16,9 @@ export function useScrollEdges<T extends HTMLElement>() {
 
     const update = () => {
       const overflow = el.scrollHeight - el.clientHeight > 1;
-      const atTop = el.scrollTop <= 1;
       const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
       if (overflow) el.dataset.overflow = "1";
       else delete el.dataset.overflow;
-      if (atTop) el.dataset.scrollTop = "1";
-      else delete el.dataset.scrollTop;
       if (atBottom) el.dataset.scrollBottom = "1";
       else delete el.dataset.scrollBottom;
     };
@@ -39,6 +36,8 @@ export function useScrollEdges<T extends HTMLElement>() {
     el.addEventListener("scroll", onScroll, { passive: true });
     const ro = new ResizeObserver(update);
     ro.observe(el);
+    // Expanding a tool or changing visible panels can resize just the content.
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
 
     return () => {
       el.removeEventListener("scroll", onScroll);

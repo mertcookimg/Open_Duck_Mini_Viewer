@@ -2,12 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-
-declare global {
-  interface Window {
-    __animationWorkerCount: number;
-  }
-}
+import { observeSimulation } from "../support/observeSimulation";
 
 async function trackRuntimeLoads(page: Page, context: BrowserContext) {
   const runtimeRequests: string[] = [];
@@ -18,30 +13,16 @@ async function trackRuntimeLoads(page: Page, context: BrowserContext) {
     }
   });
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    const NativeWorker = window.Worker;
-    window.__animationWorkerCount = 0;
-    window.Worker = class extends NativeWorker {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        window.__animationWorkerCount++;
-        super(url, options);
-      }
-    };
-  });
+  await observeSimulation(page);
   return async () => {
-    expect(await page.evaluate(() => window.__animationWorkerCount)).toBe(0);
+    expect(await page.evaluate(() => window.__simulation.createdWorkers)).toBe(0);
     expect(runtimeRequests, "Animation must not download physics/inference assets").toEqual([]);
     expect(errors).toEqual([]);
   };
 }
 
 function poseSlider(page: Page, joint: string) {
-  // The visible joint label shares its enclosing row with the range input.
-  return page
-    .getByText(joint, { exact: true })
-    .locator("..")
-    .locator("..")
-    .locator("input[type=range]");
+  return page.getByRole("slider", { name: joint, exact: true });
 }
 
 test("Animation walks and turns with keyboard and joystick without loading a runtime", async ({
@@ -63,7 +44,6 @@ test("Animation walks and turns with keyboard and joystick without loading a run
     .poll(async () => Math.abs(Number(await knee.inputValue()) - initialKnee))
     .toBeGreaterThan(1);
   await expect(page.getByRole("button", { name: "🎯 Center", exact: true })).toBeEnabled();
-  await page.screenshot({ path: "test-results/animation-recorded-walk.png" });
   // Losing focus clears a held movement key even if its keyup is swallowed.
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await expect(page.getByText("standing", { exact: true })).toBeVisible();

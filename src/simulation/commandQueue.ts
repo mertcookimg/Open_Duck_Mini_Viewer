@@ -2,11 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Command } from "../types";
-
-/** The same threshold used when movement releases a motion or a pose edit. */
-export function hasVelocityInput(vx: number, vy: number, wz: number): boolean {
-  return [vx, vy, wz].some((value) => Number.isFinite(value) && Math.abs(value) > 0.001);
-}
+import { hasVelocityInput } from "../robot/velocity.ts";
 
 function replacementKey(command: Command): string | null {
   switch (command.kind) {

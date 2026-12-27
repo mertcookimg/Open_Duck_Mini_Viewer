@@ -3,27 +3,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { robot, sendCommand } from "../robot";
-import { composeVelocity, type Velocity } from "./velocityInputs";
-
-export type { Velocity } from "./velocityInputs";
+import { controlAvailability } from "../robot/controlAvailability";
+import { canUseShortcut } from "../keyboard";
+import { composeVelocity, isMoving } from "./velocityInputs";
+import type { Velocity } from "../types";
 
 const ZERO: Velocity = { vx: 0, vy: 0, wz: 0 };
 const SEND_INTERVAL_MS = 50;
 const DRIVE_KEYS = new Set(["w", "a", "s", "d", "q", "e"]);
-const isMoving = (velocity: Velocity) =>
-  velocity.vx !== 0 || velocity.vy !== 0 || velocity.wz !== 0;
 
-// True when the key event originated in a text-entry element — WASD typed
-// into the paint hex field (or any future input) must not drive the robot.
-function isTypingTarget(e: KeyboardEvent): boolean {
-  const t = e.target as HTMLElement | null;
-  if (!t) return false;
-  return (
-    t.tagName === "INPUT" ||
-    t.tagName === "TEXTAREA" ||
-    t.tagName === "SELECT" ||
-    t.isContentEditable
-  );
+function sameVelocity(a: Velocity, b: Velocity) {
+  return a.vx === b.vx && a.vy === b.vy && a.wz === b.wz;
 }
 
 /**
@@ -42,6 +32,7 @@ export function useVelocityControl(
   onMove: (x: number, y: number) => void;
   onTurn: (x: number, y: number) => void;
   reset: () => void;
+  cancelForPose: () => void;
   hasInput: () => boolean;
   inputEpoch: number;
 } {
@@ -59,8 +50,7 @@ export function useVelocityControl(
   const hasInput = useCallback(() => isMoving(velRef.current), []);
   const acceptsInput = useCallback(() => {
     if (!enabledRef.current) return false;
-    const current = robot.getControlState();
-    return !current.estop && (!current.simulation || current.simulation.state === "running");
+    return controlAvailability(robot.getControlState()).canDrive;
   }, []);
 
   const sendVelocity = useCallback((next: Velocity) => {
@@ -73,6 +63,7 @@ export function useVelocityControl(
 
   const updateVelocity = useCallback(
     (next: Velocity) => {
+      if (sameVelocity(velRef.current, next)) return;
       const changedMotion = isMoving(velRef.current) !== isMoving(next);
       velRef.current = next;
       setVel(next);
@@ -84,27 +75,28 @@ export function useVelocityControl(
     updateVelocity(composeVelocity(keys.current, moveInput.current, turnInput.current));
   }, [updateVelocity]);
 
-  const clearInput = useCallback((sendStop: boolean) => {
-    keys.current.clear();
-    moveInput.current = { x: 0, y: 0 };
-    turnInput.current = 0;
-    velRef.current = ZERO;
-    setVel(ZERO);
-    lastSent.current = ZERO;
-    // Remount the sticks to release any pointer drag swallowed by a tab
-    // switch or a mode change. Both keyboard and touch require fresh input.
-    setInputEpoch((epoch) => epoch + 1);
-    if (sendStop) {
-      void sendCommand({ kind: "velocity", ...ZERO }).catch(() => {
-        // Backend failures are surfaced by its telemetry/status panel.
-      });
-    }
-  }, []);
+  const clearInput = useCallback(
+    (sendStop: boolean) => {
+      keys.current.clear();
+      moveInput.current = { x: 0, y: 0 };
+      turnInput.current = 0;
+      velRef.current = ZERO;
+      setVel(ZERO);
+      lastSent.current = ZERO;
+      // Remount the sticks to release any pointer drag swallowed by a tab
+      // switch or a mode change. Both keyboard and touch require fresh input.
+      setInputEpoch((epoch) => epoch + 1);
+      if (sendStop) sendVelocity(ZERO);
+    },
+    [sendVelocity],
+  );
   const reset = useCallback(() => clearInput(true), [clearInput]);
+  // The physical pose command already stops the motors. Interleaving a stop
+  // with each slider update would prevent the worker from merging edits.
+  const cancelForPose = useCallback(() => clearInput(false), [clearInput]);
   const releaseFocus = useCallback(() => {
     const hasDrive =
-      keys.current.size > 0 ||
-      [velRef.current, lastSent.current].some((v) => v.vx !== 0 || v.vy !== 0 || v.wz !== 0);
+      keys.current.size > 0 || isMoving(velRef.current) || isMoving(lastSent.current);
     // A zero velocity command cancels an animation motion. Losing focus
     // should stop active driving while preserving an independently playing
     // stand/wave/etc. motion when no drive input needs to be stopped.
@@ -125,30 +117,20 @@ export function useVelocityControl(
     const id = window.setInterval(() => {
       if (!acceptsInput()) return;
       const cur = velRef.current;
-      const prev = lastSent.current;
-      if (cur.vx === prev.vx && cur.vy === prev.vy && cur.wz === prev.wz) return;
+      if (sameVelocity(cur, lastSent.current)) return;
       sendVelocity(cur);
     }, SEND_INTERVAL_MS);
     return () => {
       window.clearInterval(id);
       // Soft-stop on teardown so the robot never keeps a stale command.
-      void sendCommand({ kind: "velocity", ...ZERO }).catch(() => {});
+      sendVelocity(ZERO);
     };
   }, [sendVelocity, acceptsInput]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if (
-        !acceptsInput() ||
-        e.repeat ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.altKey ||
-        isTypingTarget(e) ||
-        !DRIVE_KEYS.has(key)
-      )
-        return;
+      if (!DRIVE_KEYS.has(key) || e.repeat || !canUseShortcut(e) || !acceptsInput()) return;
       keys.current.add(key);
       recompute();
     };
@@ -191,5 +173,5 @@ export function useVelocityControl(
     [recompute, acceptsInput],
   );
 
-  return { vel, onMove, onTurn, reset, hasInput, inputEpoch };
+  return { vel, onMove, onTurn, reset, cancelForPose, hasInput, inputEpoch };
 }

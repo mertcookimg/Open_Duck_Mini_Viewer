@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Command, Telemetry } from "../types";
-import { SimulationRobot } from "../simulation/SimulationRobot";
-import { robot as animation } from "./Robot";
+import { SimulationRobot } from "../simulation/SimulationRobot.ts";
+import { robot as animation } from "./Robot.ts";
 
 export type BackendKind = "animation" | "physics";
 
 /** Both backends publish snapshots; the physics clock never depends on UI polling. */
 class RobotBackend {
   private physics: SimulationRobot | null = null;
-  private generation = 0;
   private estop = false;
 
   getBackend(): BackendKind {
@@ -30,7 +29,6 @@ class RobotBackend {
     if (kind === this.getBackend() && this.physics?.readTelemetry().simulation?.state !== "error") {
       return;
     }
-    const generation = ++this.generation;
     this.physics?.dispose();
     this.physics = null;
     animation.applyCommand({ kind: "velocity", vx: 0, vy: 0, wz: 0 });
@@ -43,8 +41,9 @@ class RobotBackend {
       if (this.estop) physics.applyCommand({ kind: "estop", engage: true });
       await ready;
     } catch (error) {
-      // Selecting Animation during a download cancels that attempt silently.
-      if (generation === this.generation) throw error;
+      // Replaced workers can reject after a switch or a retry. Only the
+      // currently selected worker can report a startup failure.
+      if (this.physics === physics) throw error;
     }
   }
 
@@ -55,12 +54,11 @@ class RobotBackend {
       this.physics?.applyCommand(command);
       return;
     }
-    if (this.physics) this.physics.applyCommand(command);
-    else animation.applyCommand(command);
+    (this.physics ?? animation).applyCommand(command);
   }
 
   readTelemetry(): Telemetry {
-    const telemetry = this.physics?.readTelemetry() ?? animation.readTelemetry();
+    const telemetry = (this.physics ?? animation).readTelemetry();
     return this.estop && telemetry.mode !== "estop" ? { ...telemetry, mode: "estop" } : telemetry;
   }
 

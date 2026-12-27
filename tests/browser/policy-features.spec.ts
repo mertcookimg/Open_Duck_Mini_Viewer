@@ -2,13 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test, type Page } from "@playwright/test";
-import type { Command, Telemetry } from "../../src/types";
-
-declare global {
-  interface Window {
-    __policyFeatures: { snapshot: Telemetry | null; commands: Command[] };
-  }
-}
+import { observeSimulation } from "../support/observeSimulation";
+import type { Telemetry } from "../../src/types";
 
 const errors = new WeakMap<Page, string[]>();
 
@@ -16,29 +11,7 @@ test.beforeEach(async ({ page }) => {
   const messages: string[] = [];
   errors.set(page, messages);
   page.on("pageerror", (error) => messages.push(error.message));
-  await page.addInitScript(() => {
-    const NativeWorker = window.Worker;
-    const observed = (window.__policyFeatures = {
-      snapshot: null,
-      commands: [],
-    } as Window["__policyFeatures"]);
-    window.Worker = class extends NativeWorker {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options);
-        this.addEventListener("message", (event) => {
-          if (event.data?.telemetry?.simulation) observed.snapshot = event.data.telemetry;
-        });
-      }
-
-      postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
-        const request = message as { type?: string; command?: Command };
-        if (request.type === "command" && request.command)
-          observed.commands.push(structuredClone(request.command));
-        if (Array.isArray(options)) super.postMessage(message, options);
-        else super.postMessage(message, options);
-      }
-    };
-  });
+  await observeSimulation(page, { commands: true });
 });
 
 test.afterEach(async ({ page }) => {
@@ -46,7 +19,7 @@ test.afterEach(async ({ page }) => {
 });
 
 async function snapshot(page: Page) {
-  const result = await page.evaluate(() => window.__policyFeatures.snapshot);
+  const result = await page.evaluate(() => window.__simulation.snapshot);
   expect(result).not.toBeNull();
   return result!;
 }
@@ -55,7 +28,7 @@ async function openPolicy(page: Page) {
   await page.goto("./");
   await page.getByRole("button", { name: "Physics Simulation", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => window.__policyFeatures.snapshot?.simulation?.state))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.state))
     .toBe("running");
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
 }
@@ -66,14 +39,14 @@ function target(frame: Telemetry, joint: string) {
 
 async function expectController(page: Page, controller: "policy" | "motion" | "pose") {
   await expect
-    .poll(() => page.evaluate(() => window.__policyFeatures.snapshot?.simulation?.controller))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.controller))
     .toBe(controller);
 }
 
 async function advance(page: Page, seconds = 0.2) {
   const before = await snapshot(page);
   await expect
-    .poll(() => page.evaluate(() => window.__policyFeatures.snapshot!.t))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot!.t))
     .toBeGreaterThan(before.t + seconds);
   return snapshot(page);
 }
@@ -93,8 +66,16 @@ test("pose sliders drive physical motors and decorative antennas, then controls 
   await expect.poll(async () => (await snapshot(page)).mode).toBe("walking");
   await roll.focus();
   await roll.press("Home");
+  const firstEdit = await page.evaluate(() =>
+    window.__simulation.commands.filter((command) => command.kind === "pose_override"),
+  );
+  expect(firstEdit).toEqual([{ kind: "pose_override", overrides: { head_roll: -30 } }]);
   await roll.press("ArrowRight");
   await page.keyboard.up("w");
+  const burst = await page.evaluate(() =>
+    window.__simulation.commands.slice(-2).map((command) => command.kind),
+  );
+  expect(burst).toEqual(["pose_override", "pose_override"]);
   await expectController(page, "pose");
   await expect(page.getByRole("checkbox", { name: "Enable", exact: true })).toBeChecked();
   await expect.poll(async () => target(await snapshot(page), "head_roll")).toBeCloseTo(-29.5, 1);
@@ -169,11 +150,11 @@ test("disabling the pose editor retains its draft; a brief movement tap releases
   expect((await snapshot(page)).poseOverrides).toEqual({ head_roll: 30 });
 
   const commands = await page.evaluate(() => {
-    const start = window.__policyFeatures.commands.length;
+    const start = window.__simulation.commands.length;
     // Both edges occur before the next 20 Hz input sender or React render.
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "w" }));
     window.dispatchEvent(new KeyboardEvent("keyup", { key: "w" }));
-    return window.__policyFeatures.commands.slice(start);
+    return window.__simulation.commands.slice(start);
   });
   expect(commands.filter((command) => command.kind === "velocity")).toEqual([
     { kind: "velocity", vx: 1, vy: 0, wz: 0 },
@@ -187,14 +168,14 @@ test("disabling the pose editor retains its draft; a brief movement tap releases
 test("same-frame input cannot bypass walking or E-stop guards", async ({ page }) => {
   await openPolicy(page);
   const sent = await page.evaluate(() => {
-    const start = window.__policyFeatures.commands.length;
+    const start = window.__simulation.commands.length;
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "w" }));
     const motion = Array.from(document.querySelectorAll("button")).find(
       (button) => button.textContent === "bow",
     )!;
     motion.click();
     window.dispatchEvent(new KeyboardEvent("keyup", { key: "w" }));
-    return window.__policyFeatures.commands.slice(start);
+    return window.__simulation.commands.slice(start);
   });
   expect(sent.some((command) => command.kind === "motion")).toBe(false);
   await expectController(page, "policy");
@@ -270,9 +251,7 @@ test("Look drives the physical head during policy and motion without changing co
   expect(after.simulation!.inferenceCount).toBeGreaterThan(before.simulation!.inferenceCount!);
   expect(
     await page.evaluate(() =>
-      window.__policyFeatures.commands.some(
-        (command) => command.kind === "look" && !!command.target,
-      ),
+      window.__simulation.commands.some((command) => command.kind === "look" && !!command.target),
     ),
   ).toBe(true);
 
@@ -294,26 +273,27 @@ test("Center relocates a paused or e-stopped robot while retaining its physical 
   page,
 }) => {
   await openPolicy(page);
-  await page.keyboard.down("w");
-  try {
-    await expect
-      .poll(async () => {
-        const position = (await snapshot(page)).basePose!.position;
-        return Math.hypot(position[0], position[1]);
-      })
-      .toBeGreaterThan(0.04);
-  } finally {
-    await page.keyboard.up("w");
-  }
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const center = page.getByRole("button", { name: "🎯 Center", exact: true });
+  const distance = async () => Math.hypot(...(await snapshot(page)).basePose!.position.slice(0, 2));
+  const walkAndStop = async (button: "Pause" | "EMERGENCY STOP") => {
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    await page.keyboard.down("w");
+    try {
+      // A small sway can briefly enable Center even while the robot is at the origin.
+      await expect.poll(distance).toBeGreaterThan(0.04);
+      await expect(center).toBeEnabled();
+      await page.getByRole("button", { name: button, exact: true }).click();
+    } finally {
+      await page.keyboard.up("w");
+    }
+  };
+
+  await walkAndStop("Pause");
   await expect.poll(async () => (await snapshot(page)).simulation!.state).toBe("paused");
   const before = await snapshot(page);
-  const center = page.getByRole("button", { name: "🎯 Center", exact: true });
   await expect(center).toBeEnabled();
   await center.click();
-  await expect
-    .poll(async () => Math.hypot(...(await snapshot(page)).basePose!.position.slice(0, 2)))
-    .toBeLessThan(1e-9);
+  await expect.poll(distance).toBeLessThan(1e-9);
   const centered = await snapshot(page);
   expect(centered.t).toBe(before.t);
   expect(centered.joints).toEqual(before.joints);
@@ -325,19 +305,11 @@ test("Center relocates a paused or e-stopped robot while retaining its physical 
   expect(centered.simulation!.state).toBe("paused");
 
   await page.getByRole("button", { name: "Resume", exact: true }).click();
-  await page.keyboard.down("w");
-  try {
-    await expect(center).toBeEnabled();
-  } finally {
-    await page.keyboard.up("w");
-  }
-  await page.getByRole("button", { name: "EMERGENCY STOP", exact: true }).click();
+  await walkAndStop("EMERGENCY STOP");
   await expect.poll(async () => (await snapshot(page)).mode).toBe("estop");
   await expect(center).toBeEnabled();
   await center.click();
-  await expect
-    .poll(async () => Math.hypot(...(await snapshot(page)).basePose!.position.slice(0, 2)))
-    .toBeLessThan(1e-9);
+  await expect.poll(distance).toBeLessThan(1e-9);
   expect((await snapshot(page)).mode).toBe("estop");
 });
 

@@ -21,7 +21,7 @@ import {
 import { applyPhysicsPose } from "./physicsPose.ts";
 import { lookAnglesInRobotFrame } from "./lookTarget.ts";
 import { CameraFollow } from "./cameraFollow.ts";
-import { applyCameraPreset } from "./cameraPreset.ts";
+import { applyCameraPreset, CAMERA_PRESETS } from "./cameraPreset.ts";
 import { VisualFrameTracker } from "./visualFrame.ts";
 import { FootprintTrail } from "./footprints.ts";
 import { createSceneDisposer } from "./sceneDisposal.ts";
@@ -39,7 +39,12 @@ test("camera presets preserve zoom and repeated selections preserve position", (
   const target = new Vector3(2, 0.2, -5);
   const position = new Vector3(4, 1.1, -3);
   const distance = position.distanceTo(target);
-  for (const preset of ["iso", "top", "front", "side"]) {
+  assert.equal(new Set(CAMERA_PRESETS.map(({ key }) => key)).size, CAMERA_PRESETS.length);
+  assert.deepEqual(
+    CAMERA_PRESETS.map(({ label, key }) => label + key),
+    ["F1", "S3", "T7", "I5"],
+  );
+  for (const { name: preset } of CAMERA_PRESETS) {
     applyCameraPreset(position, target, preset);
     const first = position.clone();
     for (let i = 0; i < 30; i++) applyCameraPreset(position, target, preset);

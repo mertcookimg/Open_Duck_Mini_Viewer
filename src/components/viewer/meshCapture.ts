@@ -3,9 +3,9 @@
 
 import * as THREE from "three";
 import type { URDFRobot } from "urdf-loader";
-import type { MeshInfo } from "./types";
+import type { MaterialSlot, MeshInfo } from "./types";
 
-function isCadMesh(obj: THREE.Object3D): boolean {
+function isCadMesh(obj: THREE.Object3D): obj is THREE.Mesh {
   // Helpers also expose geometry/material. AxesHelper even has its own type
   // string, and its wide line raycast can hit far outside the visible robot.
   if (!(obj as THREE.Mesh).isMesh) return false;
@@ -28,6 +28,33 @@ function findLinkName(mesh: THREE.Object3D, robot: URDFRobot): string | null {
   return null;
 }
 
+// A URDF may share a material across meshes or assign several to one mesh.
+// Isolate the editable copies here and snapshot each slot before styling it.
+function captureMaterials(mesh: THREE.Mesh): MaterialSlot[] {
+  const slots: MaterialSlot[] = [];
+  const capture = (source: MaterialSlot["material"]) => {
+    const material = source.clone();
+    const { color, vertexColors, opacity, transparent, wireframe, depthTest, depthWrite } = source;
+    slots.push({
+      material,
+      original: {
+        color: color?.clone(),
+        vertexColors,
+        opacity,
+        transparent,
+        wireframe,
+        depthTest,
+        depthWrite,
+      },
+    });
+    return material;
+  };
+  mesh.material = Array.isArray(mesh.material)
+    ? mesh.material.map(capture)
+    : capture(mesh.material);
+  return slots;
+}
+
 export function captureNewMeshes(robot: URDFRobot, existing: MeshInfo[]): MeshInfo[] {
   const seen = new Set<THREE.Object3D>(existing.map((i) => i.mesh));
   const robotCenter = new THREE.Vector3();
@@ -39,7 +66,7 @@ export function captureNewMeshes(robot: URDFRobot, existing: MeshInfo[]): MeshIn
   robot.traverse((obj) => {
     if (!isCadMesh(obj)) return;
     if (seen.has(obj)) return;
-    const mesh = obj as unknown as THREE.Mesh;
+    const mesh = obj;
 
     meshBox.setFromObject(mesh);
     if (meshBox.isEmpty()) mesh.getWorldPosition(meshCenter);
@@ -49,35 +76,13 @@ export function captureNewMeshes(robot: URDFRobot, existing: MeshInfo[]): MeshIn
     if (outward.lengthSq() < 1e-10) outward.set(0, 1, 0);
     else outward.normalize();
 
-    if (Array.isArray(mesh.material)) {
-      mesh.material = mesh.material.map((mm) => mm.clone());
-    } else if (mesh.material) {
-      mesh.material = mesh.material.clone();
-    }
-
-    const m = (
-      Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
-    ) as THREE.Material & {
-      wireframe?: boolean;
-      opacity?: number;
-      color?: THREE.Color;
-      vertexColors?: boolean;
-    };
     out.push({
       mesh,
       linkName: findLinkName(mesh, robot),
       restPos: mesh.position.clone(),
       outwardWorld: outward,
-      origMaterial: {
-        opacity: m.opacity ?? 1,
-        transparent: m.transparent ?? false,
-        wireframe: m.wireframe ?? false,
-        depthTest: m.depthTest ?? true,
-        depthWrite: m.depthWrite ?? true,
-        renderOrder: mesh.renderOrder,
-        color: m.color ? m.color.clone() : null,
-        vertexColors: m.vertexColors ?? false,
-      },
+      originalRenderOrder: mesh.renderOrder,
+      materials: captureMaterials(mesh),
     });
   });
   return out;

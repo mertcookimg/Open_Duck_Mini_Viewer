@@ -26,7 +26,7 @@ const STYLES = {
   ".ps1": "hash",
 };
 
-const ROOT_FILES = ["index.html", "vite.config.ts", "tailwind.config.js", "postcss.config.js"];
+const ROOT_FILES = ["index.html", "vite.config.ts"];
 
 const WALK_DIRS = ["src", ".github/workflows", "scripts"];
 

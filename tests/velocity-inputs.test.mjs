@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeVelocity } from "../src/hooks/velocityInputs.ts";
+import { composeVelocity, isMoving } from "../src/hooks/velocityInputs.ts";
 
 test("turn keys preserve a held MOVE stick on both keydown and keyup", () => {
   const keys = new Set();
@@ -61,4 +61,11 @@ test("invalid stick values cannot poison valid keyboard input or exceed command 
     vy: 1,
     wz: 1,
   });
+});
+
+test("tiny stick noise and near cancellation are neutral on every axis", () => {
+  const still = composeVelocity(new Set(["w"]), { x: 0.001, y: -0.9995 }, -0.0005);
+  assert.deepEqual(still, { vx: 0, vy: 0, wz: 0 });
+  assert.equal(isMoving({ vx: 0.001, vy: -0.001, wz: NaN }), false);
+  assert.equal(isMoving(composeVelocity(new Set(), { x: 0, y: 0.004 }, 0)), true);
 });

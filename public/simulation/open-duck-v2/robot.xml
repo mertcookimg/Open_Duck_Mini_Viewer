@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!-- Generated using onshape-to-robot -->
 <!-- Onshape document_id: 64074dfcfa379b37d8a47762 -->
+<!-- Open_Duck_Mini_Viewer removed commented-out options, actuator and IMU settings. -->
 <mujoco model="open_duck_mini_v2">
 
   <option iterations="1" ls_iterations="5">
@@ -8,8 +9,6 @@
   </option>
   <compiler angle="radian" meshdir="assets"/>
 
-  <!-- <option noslip_iterations="1"/>
-  <compiler angle="radian" meshdir="assets" autolimits="true"/> -->
   <default>
     <default class="open_duck_mini_v2">
       <joint frictionloss="0.1" armature="0.005"/>
@@ -45,7 +44,6 @@
     <default class="sts3215">
       <geom contype="0" conaffinity="0"/>
       <joint damping="0.56" frictionloss="0.068" armature="0.027"/>
-      <!-- <position kp="17.12" kv="0.0" forcerange="-3.23 3.23"/> -->
       <position kp="13.37" kv="0.0" forcerange="-3.23 3.23"/>
     </default>
     <default class="backlash">
@@ -109,8 +107,6 @@
         <!-- Frame trunk -->
         <site group="0" name="trunk" pos="-0.024 -2.41127e-16 0.0881909" quat="1 -2.77556e-17 -0 -0"/>
         <!-- Frame imu -->
-        <!-- <site group="0" name="imu" pos="-0.08711 1.249e-16 0.0422909" quat="1 -7.03105e-17 -2.77556e-17
-        -3.14419e-16"/> -->
         <!-- Link hip_roll_assembly -->
         <body name="hip_roll_assembly" pos="-0.019 0.035 0.0459409" quat="1 -1.17663e-16 -1.09357e-14 2.77556e-17">
           <!-- Joint from trunk_assembly to hip_roll_assembly -->

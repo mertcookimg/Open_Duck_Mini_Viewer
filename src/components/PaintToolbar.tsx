@@ -1,9 +1,11 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { parsePaintDraft } from "../paint";
 
 interface Props {
+  canPaintAll: boolean;
   paintColor: string;
   selectedLink: string | null;
   hoveredLink: string | null;
@@ -26,14 +28,13 @@ const PRESETS = [
   "#a855f7",
 ];
 
-const HEX_RE = /^#[0-9a-fA-F]{6}$/;
-
 /**
  * Bottom-of-viewer paint controls. Bucket-tool model: clicking a part on
  * the 3D model paints it with `paintColor`; the picker / presets / hex
  * input edit `paintColor` and live-update whatever part was last clicked.
  */
 export function PaintToolbar({
+  canPaintAll,
   paintColor,
   selectedLink,
   hoveredLink,
@@ -48,15 +49,11 @@ export function PaintToolbar({
   const overrideForSelected = selectedLink ? overrides[selectedLink] : undefined;
   const previewLink = hoveredLink ?? selectedLink;
 
-  const [hexDraft, setHexDraft] = useState(paintColor);
-  useEffect(() => {
-    setHexDraft(paintColor);
-  }, [paintColor]);
-
-  const commitHex = (raw: string) => {
-    const v = raw.startsWith("#") ? raw : "#" + raw;
-    if (HEX_RE.test(v)) onPaintColorChange(v.toLowerCase());
-    else setHexDraft(paintColor);
+  const [hexDraft, setHexDraft] = useState<string | null>(null);
+  const commitHex = (draft: string | null) => {
+    const hex = parsePaintDraft(draft);
+    setHexDraft(null);
+    if (hex) onPaintColorChange(hex);
   };
 
   const toolBtn =
@@ -77,18 +74,19 @@ export function PaintToolbar({
       <input
         type="color"
         value={paintColor}
-        onInput={(e) => onPaintColorChange((e.target as HTMLInputElement).value)}
+        onInput={(e) => onPaintColorChange(e.currentTarget.value)}
         className="w-8 h-7 shrink-0 bg-transparent border border-slate-700 rounded cursor-pointer"
         title="Pick a colour"
       />
       <input
         type="text"
-        value={hexDraft}
+        value={hexDraft ?? paintColor}
         onChange={(e) => setHexDraft(e.target.value)}
-        onBlur={(e) => commitHex(e.target.value)}
+        onBlur={() => commitHex(hexDraft)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") commitHex((e.target as HTMLInputElement).value);
+          if (e.key === "Enter") commitHex(e.currentTarget.value);
         }}
+        aria-label="Paint color hex code"
         placeholder="#rrggbb"
         className="w-20 shrink-0 px-1.5 py-1 rounded text-[11px] bg-slate-800 border border-slate-700 font-mono text-slate-200 placeholder:text-slate-500"
       />
@@ -98,7 +96,7 @@ export function PaintToolbar({
           type="button"
           onClick={() => onPaintColorChange(c)}
           title={c}
-          className="w-5 h-5 shrink-0 rounded border border-slate-700 hover:scale-110 transition-transform"
+          className="w-6 h-6 pointer-coarse:size-8 shrink-0 rounded border border-slate-700 hover:scale-110 transition-transform"
           style={{ background: c }}
         />
       ))}
@@ -121,6 +119,7 @@ export function PaintToolbar({
       <button
         type="button"
         onClick={onRandomizeAll}
+        disabled={!canPaintAll}
         className={toolBtn + " shrink-0"}
         title="Give every part a random colour"
       >

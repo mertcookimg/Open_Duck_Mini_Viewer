@@ -2,13 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test, type Page } from "@playwright/test";
-import type { Telemetry } from "../../src/types";
-
-declare global {
-  interface Window {
-    __compatibility: { telemetry: Telemetry | null; liveWorkers: number };
-  }
-}
+import { observeSimulation } from "../support/observeSimulation";
 
 const browserMessages = new WeakMap<Page, string[]>();
 
@@ -33,31 +27,7 @@ test.beforeEach(async ({ page }) => {
       messages.push(`[${message.type()}] ${message.text()}`);
   });
   page.on("pageerror", (error) => messages.push(`[pageerror] ${error.stack ?? error.message}`));
-  await page.addInitScript(() => {
-    const NativeWorker = window.Worker;
-    const observed = (window.__compatibility = {
-      telemetry: null,
-      liveWorkers: 0,
-    } as Window["__compatibility"]);
-    window.Worker = class extends NativeWorker {
-      private live = true;
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options);
-        observed.liveWorkers++;
-        this.addEventListener("message", (event) => {
-          if (this.live && event.data?.type === "snapshot")
-            observed.telemetry = event.data.telemetry;
-        });
-      }
-      terminate() {
-        if (this.live) {
-          this.live = false;
-          observed.liveWorkers--;
-        }
-        super.terminate();
-      }
-    };
-  });
+  await observeSimulation(page);
 });
 
 test.afterEach(async ({ page }, testInfo) => {
@@ -105,7 +75,7 @@ test("Animation starts, responds to keys and edits poses without a simulation wo
     )
     .toBeGreaterThan(1);
   await look.click();
-  expect(await page.evaluate(() => window.__compatibility.liveWorkers)).toBe(0);
+  expect(await page.evaluate(() => window.__simulation.activeWorkers)).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -118,54 +88,48 @@ test("Physics Simulation runs ONNX and physics, pauses, resets and switches back
   await expectViewerReady(page);
   await page.getByRole("button", { name: "Physics Simulation", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.simulation?.state), {
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.state), {
       timeout: 90_000,
     })
     .toBe("running");
   await expect
-    .poll(() =>
-      page.evaluate(() => window.__compatibility.telemetry?.simulation?.inferenceCount ?? 0),
-    )
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.inferenceCount ?? 0))
     .toBeGreaterThan(1);
   await page.keyboard.down("w");
-  await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.mode))
-    .toBe("walking");
+  await expect.poll(() => page.evaluate(() => window.__simulation.snapshot?.mode)).toBe("walking");
   await page.keyboard.up("w");
-  await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.mode))
-    .toBe("standing");
+  await expect.poll(() => page.evaluate(() => window.__simulation.snapshot?.mode)).toBe("standing");
   const head = page.getByRole("slider", { name: "head_roll", exact: true });
   await head.focus();
   await head.press("End");
   await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.simulation?.controller))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.controller))
     .toBe("pose");
   await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.poseOverrides?.head_roll))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.poseOverrides?.head_roll))
     .toBe(30);
   await page.getByRole("button", { name: "↺ Home", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.simulation?.controller))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.controller))
     .toBe("policy");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.simulation?.state))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.state))
     .toBe("paused");
-  const paused = await page.evaluate(() => window.__compatibility.telemetry!);
+  const paused = await page.evaluate(() => window.__simulation.snapshot!);
   await page.waitForTimeout(150);
-  expect((await page.evaluate(() => window.__compatibility.telemetry!)).t).toBe(paused.t);
+  expect((await page.evaluate(() => window.__simulation.snapshot!)).t).toBe(paused.t);
   expect(paused.basePose!.position.every(Number.isFinite)).toBe(true);
   await page.getByRole("button", { name: "Reset simulation", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => window.__compatibility.telemetry?.simulation?.state))
+    .poll(() => page.evaluate(() => window.__simulation.snapshot?.simulation?.state))
     .toBe("running");
   await page.getByRole("button", { name: "Animation", exact: true }).click();
   await expect(page.getByRole("button", { name: "Animation", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect.poll(() => page.evaluate(() => window.__compatibility.liveWorkers)).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.__simulation.activeWorkers)).toBe(0);
   await expect(page.getByRole("slider", { name: "left_knee", exact: true })).toBeEnabled();
   expect(errors).toEqual([]);
 });

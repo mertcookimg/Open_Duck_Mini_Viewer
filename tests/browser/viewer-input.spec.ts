@@ -19,6 +19,10 @@ test("loading completes after a collapsed viewer regains height following camera
     await page.goto("./", { waitUntil: "domcontentloaded" });
     const loading = page.getByRole("status", { name: "Loading robot…", exact: true });
     await expect(loading).toBeVisible();
+    const random = page.getByTitle("Give every part a random colour");
+    await page.getByRole("button", { name: /Paint$/ }).click();
+    await expect(random).toBeDisabled();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await page.getByTitle("front (1)", { exact: true }).click();
     const collapsedViewer = await page.addStyleTag({
       content: "main { flex: none !important; height: 0 !important; min-height: 0 !important; }",
@@ -28,11 +32,15 @@ test("loading completes after a collapsed viewer regains height following camera
     await expect.poll(height).toBe(0);
     releaseMesh();
     await page.waitForLoadState("networkidle");
-    await collapsedViewer.evaluate((style) => style.remove());
+    await collapsedViewer.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
     await expect.poll(height).toBeGreaterThan(0);
     await expect(loading).toHaveCount(0);
     await expect(page.getByRole("button", { name: /select a part/ })).toBeEnabled();
     await page.getByRole("button", { name: "zoom in", exact: true }).click();
+    await page.getByRole("button", { name: /Paint$/ }).click();
+    await expect(random).toBeEnabled();
   } finally {
     releaseMesh();
   }

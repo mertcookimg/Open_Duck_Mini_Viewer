@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { parsePolicyManifest } from "../src/simulation/manifest.ts";
 
@@ -11,6 +11,22 @@ const root = new URL("../public/simulation/open-duck-v2/", import.meta.url);
 const manifest = parsePolicyManifest(
   JSON.parse(await readFile(new URL("manifest.json", root), "utf8")),
 );
+
+test("the CAD package contains the URDF, its referenced meshes and attribution", async () => {
+  const cad = new URL("../public/assets/open_duck_mini_v2/", import.meta.url);
+  const urdf = await readFile(new URL("robot.urdf", cad), "utf8");
+  const meshes = new Set(
+    Array.from(
+      urdf.matchAll(/<mesh\b[^>]*\bfilename="package:\/\/\/([^"]+)"/g),
+      ([, file]) => file,
+    ),
+  );
+  assert.ok(meshes.size > 0);
+  assert.deepEqual(
+    (await readdir(cad)).sort(),
+    ["LICENSE", "NOTICE", "robot.urdf", ...meshes].sort(),
+  );
+});
 
 test("every bundled runtime asset has exactly one matching SHA-256 record", async () => {
   const required = [...new Set([manifest.modelFile, ...manifest.files])].sort();

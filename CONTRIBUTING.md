@@ -38,7 +38,7 @@ http://localhost:5173 with hot reload.
 
 ```bash
 npm run format:check  # repository formatting
-npm run typecheck     # TypeScript checks
+npm run typecheck     # app, Playwright tests and build configuration
 npm test              # control, gait, and coordinate regression tests
 npm run licenses:check # bundled dependency licenses and notices
 npm run build         # production build
@@ -78,12 +78,21 @@ requires the build job to pass. PowerShell startup checks remain available throu
 `npm test` on Windows. Manual WebKit coverage checks the browser engine; it does
 not replace testing on physical iPhones or Safari on macOS.
 
+For worker assertions, call [`observeSimulation`](tests/support/observeSimulation.ts)
+before navigation. Prefer waiting for a reported state or position over sleeping
+for a fixed duration. Use [the control loop tests](tests/control-loop.test.mjs)
+for deterministic timing and command ordering.
+
 Run browser suites sequentially because they share `test-results/`. Finish source
-edits before running against Vite: hot reload can interrupt an in-progress test.
+edits before running against Vite since hot reload can interrupt a test.
+`npm run test:browser` starts its own development server on port 5176.
+Set `PLAYWRIGHT_DEV_PORT` to an available port if 5176 is busy.
 
 `npm run test:pages` and `npm run test:compat` build `dist/` before serving it at the
-same project subpath as GitHub Pages. `npm run build` is also available as a
-standalone build check.
+same project subpath as GitHub Pages. Both use port 4175 by default. Set
+`PLAYWRIGHT_PREVIEW_PORT` to an available port if 4175 is busy. The preview
+server fails immediately on a port conflict so Playwright cannot wait for
+a different URL. `npm run build` is also available as a standalone build check.
 
 If your change is visual or interactive, exercise it in the browser
 (joystick, motions, pose editor, Look, paint, viewer modes) in both robot modes.

@@ -29,7 +29,7 @@ mode — all in the browser, no Python, training, or hardware required.
 |                                 **Separate CAD parts with Explode**                                 |                               **Compare wireframe and X-ray views**                               |
 |   ![The Explode slider separates the parts and brings them back together.](docs/cad-explode.gif)    |   ![The view switches from solid to wireframe and X-ray as the camera rotates.](docs/x-ray.gif)   |
 
-- 🕹 **Drive it** with a virtual joystick or `WASD` / `QE`
+- 🕹 **Drive it** with the two side-by-side joysticks or `WASD` / `QE`
 - 🦆 **Physics Simulation** — run the pretrained ONNX policy with simulated ground contact
 - 🎬 **Trigger motions** — `home`, `stand`, `bow`, `wave`, `headbang`, `dance`
 - 🎚 **Pose-edit any joint** with sliders, grouped by body part — just
@@ -38,11 +38,9 @@ mode — all in the browser, no Python, training, or hardware required.
   them, or hit `🎲 Random` for a colourful palette in one click
 - 🔍 **Inspect the CAD** — explode parts, wireframe, X-ray
 - 📈 **Watch live joint angles** as scrolling sparklines
-- 🚨 **E-stop** big red button
+- 🚨 **E-stop** at the top of the control panel
 - 🛞 **Toggle axes** (world / body / per-joint) for debugging
-- 🪟 **Resize the layout** by dragging the slim handles between columns —
-  on narrow viewports the columns stack as a top → 3D → bottom layout
-  with the same drag-to-resize handles between sections
+- 🪟 **Resize the layout** by dragging a divider or focusing it with `Tab` and using the arrow keys. Hold `Shift` for larger steps, or use `Home` and `End` for the minimum and maximum sizes. Narrow screens stack the panels. Short landscape screens keep the controls beside the viewer when there is room.
 
 Animation mode uses compact curves recorded from the official walking policy for its gait,
 plus pose/motion tools and illustrative telemetry. Physics Simulation derives joint angles, body pose,
@@ -95,13 +93,16 @@ inspection, camera, and layout tools.
   Movement controls, disabling the editor, or clearing edits returns to the
   walking model from the current state. Selecting a motion also clears pose edits.
 - **Look** physically turns the head toward the cursor during walking, motions,
-  or pose editing. Explicit head-joint edits take precedence over gaze.
+  or pose editing. On a touchscreen, tap or drag with one finger to look and use
+  two fingers to pan or zoom. Paint pauses Look until you choose Done or press
+  `Esc`. Explicit head-joint edits take precedence over gaze.
 - **Center** brings the robot back to the grid origin and resets its heading while
   preserving body height, tilt, joint angles, current activity, and simulation time.
   It also works while paused or E-stopped; it does not stand up a fallen robot.
 - **Inspect** supports Explode, its animation loop, Lock pose, wireframe, X-ray,
-  and the same axes and camera controls as Animation. Explode and pose lock affect
-  only the CAD view; the physical robot keeps moving until paused.
+  and the same axes and camera controls as Animation. Axes and Inspect can stay
+  open together when the 3D view has enough room. Explode and pose lock affect
+  only the CAD view. The physical robot keeps moving until paused.
 - **Reset simulation** restores the starting pose, clears velocity and policy
   history, clears motions, pose edits, and gaze, and automatically restarts walking control. Use it
   to recover after a fall.
@@ -195,20 +196,21 @@ Then re-run the start script above. Verify with `node -v` and `npm -v`.
 
 ## Want to extend it?
 
-Common edits:
+See the [design principles](docs/architecture.md#design-principles) for state ownership,
+command changes and test strategy.
 
-See [Architecture](docs/architecture.md) for state ownership and controller contracts.
-
-| Goal                                    | Where to look                                                                                                                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Add a new motion                        | [`src/robot/motions.ts`](src/robot/motions.ts) — add a `Motion` to the `MOTIONS` map                                                                                                 |
-| Tune joint limits or home pose          | [`src/robot/joints.ts`](src/robot/joints.ts)                                                                                                                                         |
-| Tweak the animation gait                | [`src/robot/gaitSampler.ts`](src/robot/gaitSampler.ts), [`Robot.ts`](src/robot/Robot.ts), and [`export-animation-gait.py`](scripts/export-animation-gait.py)                         |
-| Change the Physics Simulation runtime   | [`src/simulation/`](src/simulation/) and [`manifest.json`](public/simulation/open-duck-v2/manifest.json)                                                                             |
-| Add a new GUI panel                     | Create `src/components/MyPanel.tsx`, register the key in [`PanelVisibilityPicker.tsx`](src/components/PanelVisibilityPicker.tsx), render it in [`App.tsx`](src/App.tsx)              |
-| Change paint presets / random palette   | [`src/components/PaintToolbar.tsx`](src/components/PaintToolbar.tsx) (`PRESETS`) · [`src/App.tsx`](src/App.tsx) (`randomVibrantHex`)                                                 |
-| Tune layout min/max sizes or breakpoint | [`src/hooks/useColumnWidths.ts`](src/hooks/useColumnWidths.ts) · [`src/hooks/useRowHeights.ts`](src/hooks/useRowHeights.ts) · `NARROW_BREAKPOINT_PX` in [`src/App.tsx`](src/App.tsx) |
-| Change camera presets / view controls   | [`src/components/viewer/`](src/components/viewer/)                                                                                                                                   |
+| Goal                                    | Where to look                                                                                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Add a new motion                        | Add its keyframes to `specs` in [`motions.ts`](src/robot/motions.ts). The command type and buttons follow the registry.                                            |
+| Tune joint limits or home pose          | [`src/robot/joints.ts`](src/robot/joints.ts)                                                                                                                       |
+| Tweak the animation gait                | [`gaitSampler.ts`](src/robot/gaitSampler.ts), [`animationGait.ts`](src/robot/animationGait.ts), and [`export-animation-gait.py`](scripts/export-animation-gait.py) |
+| Change the Physics Simulation runtime   | [`src/simulation/`](src/simulation/) and [`manifest.json`](public/simulation/open-duck-v2/manifest.json)                                                           |
+| Add a new GUI panel                     | Set its area, label and default in [`panels.ts`](src/layout/panels.ts). Add its typed renderer to [`App.tsx`](src/App.tsx).                                        |
+| Change paint presets / random palette   | [`PaintToolbar.tsx`](src/components/PaintToolbar.tsx) (`PRESETS`) and [`paint.ts`](src/paint.ts) (`randomVibrantHex`)                                              |
+| Tune layout min/max sizes or breakpoint | [`panelSizes.ts`](src/layout/panelSizes.ts) and [`PanelLayout.tsx`](src/components/PanelLayout.tsx)                                                                |
+| Change camera presets                   | Edit [`cameraPreset.ts`](src/components/viewer/cameraPreset.ts). Buttons, shortcuts and help follow the definition.                                                |
+| Change when controls are available      | Review [`controlAvailability.ts`](src/robot/controlAvailability.ts) and [physical transitions](src/simulation/runState.ts).                                        |
+| Change simulation timing                | [`controlLoop.ts`](src/simulation/controlLoop.ts) and [its clock tests](tests/control-loop.test.mjs)                                                               |
 
 ## Tech stack
 
@@ -227,19 +229,21 @@ public/simulation/open-duck-v2/   pinned ONNX + MuJoCo scene, meshes, manifest, 
 src/
 ├── App.tsx                       composition root
 ├── types.ts                      shared types
+├── layout/                       panel registry, visibility presets and responsive sizing
+├── paint.ts                      color validation and random palette
 ├── robot/                        in-browser robot model
-│   ├── Robot.ts                  gait + IMU + motion blending
+│   ├── Robot.ts                  Animation clock, commands and telemetry
+│   ├── animationGait.ts          gait transitions and odometry
 │   ├── gaitSampler.ts            pure JS sampling of recorded official gait
 │   ├── data/officialGait.json     compact offline-fitted gait curves
 │   ├── joints.ts                 joint defs + home pose
-│   ├── motions.ts                keyframe motion library
+│   ├── motions.ts · gaze.ts      keyframes and gaze shared with Physics Simulation
 │   ├── backend.ts                Animation / Physics Simulation mode selection
 │   └── api.ts · index.ts         public surface
 ├── simulation/                   Worker, MuJoCo engine, ONNX policy, joint mapping
-├── hooks/                        useTelemetry / usePoseOverrides / usePanelVisibility
-│                                 useColorOverrides / useColumnWidths
-│                                 useRowHeights / useScrollEdges
+├── hooks/                        telemetry, robot controls, paint and stored preferences
 └── components/
+    ├── PanelLayout · ViewerPanel responsive layout and viewer tools
     ├── viewer/                   three.js + URDF subsystem (raycaster pick + outline overlays)
     ├── SimulationPanel · ControlPanel · Joystick · PoseEditorPanel
     ├── JointTable · JointTrendPanel · ImuPanel · BatteryGauge

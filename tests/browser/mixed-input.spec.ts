@@ -2,31 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test, type Page } from "@playwright/test";
-import type { Command } from "../../src/types";
+import { observeSimulation } from "../support/observeSimulation";
+import type { Velocity } from "../../src/types";
 
 type Backend = "Animation" | "Physics Simulation";
-type Velocity = Pick<Extract<Command, { kind: "velocity" }>, "vx" | "vy" | "wz">;
-
-declare global {
-  interface Window {
-    __mixedInputCommands: Command[];
-  }
-}
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    const NativeWorker = window.Worker;
-    window.__mixedInputCommands = [];
-    window.Worker = class extends NativeWorker {
-      postMessage(message: unknown, options?: Transferable[] | StructuredSerializeOptions) {
-        const request = message as { type?: string; command?: Command };
-        if (request.type === "command" && request.command)
-          window.__mixedInputCommands.push(structuredClone(request.command));
-        if (Array.isArray(options)) super.postMessage(message, options);
-        else super.postMessage(message, options);
-      }
-    };
-  });
+  await observeSimulation(page, { commands: true });
 });
 
 function stick(page: Page, label: "MOVE (W/A/S/D)" | "TURN (Q/E)") {
@@ -60,7 +42,7 @@ async function expectVelocity(page: Page, backend: Backend, expected: Velocity) 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const command = window.__mixedInputCommands
+          const command = window.__simulation.commands
             .filter((entry) => entry.kind === "velocity")
             .at(-1);
           if (!command) return null;

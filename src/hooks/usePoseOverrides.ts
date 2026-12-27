@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Telemetry } from "../types";
 
-export interface PoseOverridesState {
+interface PoseOverridesState {
   enabled: boolean;
   setEnabled: (v: boolean) => void;
   overrides: Record<string, number>;
@@ -37,7 +37,7 @@ export function usePoseOverrides(tele: Telemetry | null): PoseOverridesState {
 
   // Drop overrides for joints no longer present in telemetry.
   useEffect(() => {
-    if (!tele) return;
+    if (!tele || !Object.keys(draft.current).length) return;
     const names = new Set(tele.joints.map((j) => j.name));
     // Most frames have the same joints. Retain the draft identity instead of
     // scheduling another React render for every telemetry sample.
@@ -49,20 +49,18 @@ export function usePoseOverrides(tele: Telemetry | null): PoseOverridesState {
     }
   }, [tele]);
 
-  const apply = useMemo(
-    () =>
-      (frame: Telemetry | null): Telemetry | null => {
-        if (!frame) return null;
-        if (!enabled) return frame;
-        return {
-          ...frame,
-          joints: frame.joints.map((j) =>
-            Object.prototype.hasOwnProperty.call(overrides, j.name)
-              ? { ...j, angle_deg: overrides[j.name] ?? j.angle_deg }
-              : j,
-          ),
-        };
-      },
+  const apply = useCallback(
+    (frame: Telemetry | null) => {
+      if (!frame || !enabled || !Object.keys(overrides).length) return frame;
+      return {
+        ...frame,
+        joints: frame.joints.map((joint) =>
+          Object.hasOwn(overrides, joint.name)
+            ? { ...joint, angle_deg: overrides[joint.name] }
+            : joint,
+        ),
+      };
+    },
     [enabled, overrides],
   );
 

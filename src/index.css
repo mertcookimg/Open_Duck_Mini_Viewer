@@ -6,16 +6,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-duck-50: #fffbe6;
   --color-duck-400: #fbbf24;
   --color-duck-500: #f59e0b;
-  --color-duck-600: #d97706;
+  --color-duck-600: #b45309;
+  --color-slate-500: #8799b1;
 }
 
-/* Preserve the button cursor used before the Tailwind v4 migration. */
 @layer base {
-  button:not(:disabled),
-  [role="button"]:not(:disabled) {
+  button:not(:disabled) {
     cursor: pointer;
   }
 }
@@ -30,12 +28,12 @@ body {
 }
 
 * {
-  scrollbar-width: thin; /* Firefox */
+  scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 *:hover,
 [data-scrolling] {
-  scrollbar-color: rgba(100, 116, 139, 0.4) transparent; /* slate-500 */
+  scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
@@ -56,19 +54,14 @@ body {
   background-clip: padding-box;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.6); /* slate-400, brighter when grabbed */
+  background: rgba(148, 163, 184, 0.6);
   background-clip: padding-box;
 }
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-/*
- * "More content below" fade. When a `.scroll-edges` container is
- * overflowing AND not scrolled to the bottom, soften its bottom edge
- * with a mask so the user sees there's more below. The mask is removed
- * once they scroll to the bottom (no more content to hint at).
- */
+/* Fade the bottom edge while more content is available below. */
 .scroll-edges[data-overflow]:not([data-scroll-bottom]) {
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -77,4 +70,96 @@ body {
     transparent 100%
   );
   mask-image: linear-gradient(to bottom, black 0, black calc(100% - 24px), transparent 100%);
+}
+
+/* Dynamic viewport units account for collapsing mobile browser bars. */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Reserve space for the scene and the controls on short landscape screens. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .status-bar,
+  .simulation-panel {
+    padding: 4px 8px;
+  }
+  .status-bar .app-title {
+    width: auto;
+    font-size: 13px;
+  }
+  .simulation-panel > div:first-child {
+    gap: 3px;
+  }
+  .simulation-hint,
+  .simulation-status {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+  }
+  .simulation-stats {
+    justify-content: end;
+    border: 0;
+    padding-top: 0;
+  }
+}
+
+.viewer-panel {
+  container-type: inline-size;
+}
+.viewer-scene {
+  container: scene / size;
+}
+
+/* The viewer can be narrow even on a wide monitor when both sides are open. */
+@container (max-width: 300px) {
+  .viewer-tools {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .viewer-tools button {
+    padding-inline: 6px;
+  }
+}
+
+@container scene (max-width: 460px) or (max-height: 270px) {
+  .camera-pad {
+    grid-template-columns: repeat(2, auto);
+    grid-template-rows: repeat(3, auto);
+    gap: 2px;
+    padding: 4px;
+    bottom: 6px;
+  }
+  .camera-rotation {
+    left: 6px;
+  }
+  .camera-presets {
+    right: 6px;
+  }
+  .camera-rotation span,
+  .camera-presets > div {
+    display: none;
+  }
+  .camera-rotation [aria-label="rotate down"] {
+    grid-area: 1 / 2;
+  }
+  .camera-rotation [aria-label="reset"] {
+    grid-area: 3 / 1 / 4 / 3;
+    width: 100%;
+  }
+}
+
+@container scene (max-height: 166px) {
+  .camera-pad button {
+    height: 26px;
+  }
+}
+
+/* A menu on a short canvas gets the available height and owns its scrolling.
+   Closing it reveals the camera pad in its original position. */
+@container scene (max-height: 460px) {
+  .viewer-scene:has(.viewer-menu-content) .camera-pad {
+    visibility: hidden;
+  }
 }

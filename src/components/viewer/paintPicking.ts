@@ -1,7 +1,7 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-export interface PaintHit {
+interface PaintHit {
   link: string;
   distance: number;
 }

@@ -1,6 +1,8 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
+import { CAMERA_PRESETS } from "./viewer/cameraPreset";
+
 export function Help() {
   const kbd = "px-1 bg-slate-800 rounded";
   return (
@@ -31,17 +33,25 @@ export function Help() {
         <kbd className={kbd}>+ −</kbd> zoom · <kbd className={kbd}>0</kbd> reset
       </div>
       <div>
-        <kbd className={kbd}>1 / 3 / 7 / 5</kbd> front / side / top / iso
+        <kbd className={kbd}>{CAMERA_PRESETS.map(({ key }) => key).join(" / ")}</kbd>{" "}
+        {CAMERA_PRESETS.map(({ name }) => name).join(" / ")}
       </div>
       <div className="text-slate-300 uppercase text-[10px] pt-2">Paint & look</div>
       <div>
         🎨 Paint → click parts to recolour · <kbd className={kbd}>Esc</kbd> done
       </div>
-      <div>👀 Look → the duck&apos;s head follows your cursor over the 3D view</div>
-      <div>Explode and Lock pose change the view only; Pause freezes the physical robot.</div>
+      <div>
+        👀 Look follows the cursor. On touchscreens, tap or drag with one finger to look and use two
+        fingers to pan or zoom. Paint pauses Look until you choose Done or press Esc.
+      </div>
+      <div>
+        Axes and Inspect can stay open together when space allows. Explode and Lock pose only change
+        the view. Pause freezes the physical robot.
+      </div>
       <div className="pt-2 text-slate-500">
         Panels can be shown / hidden from the <span className="text-slate-400">▦ Panels</span> menu
-        in the top bar. On-screen buttons in the 3D pane work for touch / no-mouse use.
+        in the top bar. Drag a divider or focus it with Tab and use the arrow keys. Shift takes
+        larger steps. Home and End select the smallest and largest available sizes.
       </div>
     </div>
   );

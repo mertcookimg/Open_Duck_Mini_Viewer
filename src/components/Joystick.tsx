@@ -3,28 +3,25 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 
+const KNOB_PERCENT = 36;
+const TRAVEL_PERCENT = (100 - KNOB_PERCENT) / 2;
+
+function clampStick(x: number, y: number) {
+  const scale = Math.max(1, Math.hypot(x, y));
+  return { x: x / scale, y: y / scale };
+}
+
 interface Props {
-  size?: number;
   onChange: (x: number, y: number) => void; // x,y in [-1,1]
-  label?: string;
-  /**
-   * External stick position (e.g. keyboard-driven velocity). While the user
-   * is not dragging, the knob renders at this position so on-screen and
-   * keyboard control stay visually in sync. Ignored mid-drag.
-   */
-  value?: { x: number; y: number };
-  /** Grey out and ignore pointer input (e.g. while e-stopped). */
-  disabled?: boolean;
+  label: string;
+  value: { x: number; y: number };
+  disabled: boolean;
 }
 
 /** Touch / mouse joystick. (0,0) is centred; positive y is "up". */
-export function Joystick({ size = 160, onChange, label, value, disabled = false }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
+export function Joystick({ onChange, label, value, disabled }: Props) {
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const activePointer = useRef<number | null>(null);
-
-  const radius = size / 2;
-  const knobR = size * 0.18;
 
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -52,46 +49,39 @@ export function Joystick({ size = 160, onChange, label, value, disabled = false 
     [],
   );
 
-  const updateFromEvent = (clientX: number, clientY: number) => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const dx = clientX - (rect.left + radius);
-    const dy = clientY - (rect.top + radius);
-    const r = Math.min(Math.hypot(dx, dy), radius);
-    const a = Math.atan2(dy, dx);
-    const cx = (Math.cos(a) * r) / radius;
-    const cy = (Math.sin(a) * r) / radius;
-    emit({ x: cx, y: -cy }); // invert so up is positive
+  const updateFromEvent = (event: PointerEvent<HTMLDivElement>) => {
+    // Normalize against the visible well, including during a panel resize.
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    if (width <= 0 || height <= 0) return;
+    const x = (2 * (event.clientX - left)) / width - 1;
+    const y = 1 - (2 * (event.clientY - top)) / height;
+    emit(clampStick(x, y));
   };
 
   // While idle, mirror the external value (clamped to the unit circle so a
   // W+A diagonal doesn't push the knob outside the well).
-  let shown = pos;
-  if (activePointer.current === null && value) {
-    const mag = Math.hypot(value.x, value.y);
-    const s = mag > 1 ? 1 / mag : 1;
-    shown = { x: value.x * s, y: value.y * s };
-  }
+  const shown = activePointer.current === null ? clampStick(value.x, value.y) : pos;
 
   return (
-    <div className={`flex flex-col items-center gap-1 select-none ${disabled ? "opacity-40" : ""}`}>
-      {label && <div className="text-xs uppercase text-slate-400">{label}</div>}
+    <div
+      role="group"
+      aria-label={label}
+      aria-disabled={disabled}
+      className={`flex w-full min-w-0 max-sm:max-w-32 flex-col items-center gap-1 select-none ${disabled ? "opacity-40" : ""}`}
+    >
+      <div className="text-[11px] uppercase text-slate-400">{label}</div>
       <div
-        ref={ref}
-        className={`relative rounded-full bg-slate-800 border border-slate-700 touch-none ${
+        className={`relative aspect-square w-full max-w-[160px] rounded-full bg-slate-800 border border-slate-700 touch-none ${
           disabled ? "pointer-events-none" : ""
         }`}
-        style={{ width: size, height: size }}
         onPointerDown={(e) => {
           if (disabled || e.button !== 0 || activePointer.current !== null) return;
           activePointer.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
-          updateFromEvent(e.clientX, e.clientY);
+          updateFromEvent(e);
         }}
         onPointerMove={(e) => {
-          if (!disabled && activePointer.current === e.pointerId)
-            updateFromEvent(e.clientX, e.clientY);
+          if (!disabled && activePointer.current === e.pointerId) updateFromEvent(e);
         }}
         onPointerUp={release}
         onPointerCancel={release}
@@ -102,15 +92,15 @@ export function Joystick({ size = 160, onChange, label, value, disabled = false 
         <div
           className="absolute rounded-full bg-duck-500 shadow-lg"
           style={{
-            width: knobR * 2,
-            height: knobR * 2,
-            left: radius + shown.x * (radius - knobR) - knobR,
-            top: radius - shown.y * (radius - knobR) - knobR,
+            width: `${KNOB_PERCENT}%`,
+            height: `${KNOB_PERCENT}%`,
+            left: `${(1 + shown.x) * TRAVEL_PERCENT}%`,
+            top: `${(1 - shown.y) * TRAVEL_PERCENT}%`,
             transition: activePointer.current !== null ? "none" : "all 0.15s ease-out",
           }}
         />
       </div>
-      <div className="text-[10px] tabular-nums text-slate-500">
+      <div className="text-[10px] tabular-nums text-slate-400">
         {shown.x.toFixed(2)}, {shown.y.toFixed(2)}
       </div>
     </div>

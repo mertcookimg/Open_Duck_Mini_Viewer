@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ReactNode } from "react";
+import { batteryLevel } from "./BatteryGauge";
 import type { Battery, RobotMode } from "../types";
 
 const COLOR: Record<RobotMode, string> = {
@@ -21,8 +22,8 @@ interface Props {
 
 export function StatusBar({ mode, battery, children }: Props) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 bg-slate-900 border-b border-slate-800 sm:px-4">
-      <div className="w-full min-w-0 text-duck-400 font-bold tracking-wide truncate sm:w-auto">
+    <div className="status-bar flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 bg-slate-900 border-b border-slate-800 sm:px-4">
+      <div className="app-title w-full min-w-0 text-duck-400 font-bold tracking-wide truncate sm:w-auto">
         🤖 Open Duck Mini Viewer
       </div>
 
@@ -72,9 +73,8 @@ export function StatusBar({ mode, battery, children }: Props) {
 // Compact battery readout, always visible even when the Battery panel is
 // hidden. Colour tracks the same thresholds as BatteryGauge.
 function BatteryPill({ battery }: { battery: Battery }) {
-  const pct = Math.max(0, Math.min(100, battery.percent));
-  const colour = pct > 50 ? "bg-emerald-500" : pct > 20 ? "bg-amber-500" : "bg-rose-500";
-  const text = pct > 20 ? "text-slate-300" : "text-rose-300";
+  const { pct, colour, low } = batteryLevel(battery);
+  const text = low ? "text-rose-300" : "text-slate-300";
   return (
     <div
       className="flex items-center gap-1.5 shrink-0"

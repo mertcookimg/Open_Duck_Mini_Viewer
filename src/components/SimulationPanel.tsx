@@ -1,46 +1,50 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Telemetry } from "../types";
+import type { BackendKind, MotionName } from "../robot";
+import type { ControlAvailability } from "../robot/controlAvailability";
+import type { SimulationStatus } from "../types";
 import { Loading } from "./Loading";
 
 interface Props {
-  backend: "animation" | "physics";
-  simulation: Telemetry["simulation"];
-  motion?: string | null;
-  switching: boolean;
-  error: string | null;
-  estopOn: boolean;
-  onBackendChange: (backend: "animation" | "physics") => void;
+  availability: ControlAvailability;
+  motion?: MotionName | null;
+  onBackendChange: (backend: BackendKind) => void;
   onPause: (paused: boolean) => void;
   onReset: () => void;
 }
 
+function statusLabel(
+  state: SimulationStatus["state"] | undefined,
+  controller: SimulationStatus["controller"],
+  motion?: MotionName | null,
+) {
+  if (state === "error") return "Unavailable";
+  const running = state === "running";
+  if (controller === "pose")
+    return running ? "Pose editing · walking model paused" : "Paused · pose editing";
+  if (controller === "motion") {
+    const name = motion ?? "playing";
+    return running ? `Motion: ${name} · walking model paused` : `Paused · motion: ${name}`;
+  }
+  return running ? "Running" : "Paused";
+}
+
 /** Kept outside the optional panels so Pause/Reset always remain accessible. */
 export function SimulationPanel({
-  backend,
-  simulation,
+  availability,
   motion,
-  switching,
-  error,
-  estopOn,
   onBackendChange,
   onPause,
   onReset,
 }: Props) {
-  const physics = backend === "physics";
-  const state = switching ? "loading" : simulation?.state;
-  const ready = physics && (state === "running" || state === "paused");
+  const { physics, state, simulationReady: ready, controller, simulation, estopOn } = availability;
   const running = state === "running";
-  const controller = simulation?.controller ?? "policy";
-  const motionPlaying = controller === "motion";
-  const poseEditing = controller === "pose";
-  const failed = state === "error" || !!error;
   const button =
     "min-h-8 whitespace-nowrap px-3 py-1.5 rounded text-xs border transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
   return (
-    <div className="shrink-0 px-3 py-2 border-b border-slate-800 bg-slate-950 space-y-2">
+    <div className="simulation-panel shrink-0 px-3 py-2 border-b border-slate-800 bg-slate-950 space-y-2">
       <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:gap-4">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 xl:flex-1">
           <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Robot mode">
@@ -64,7 +68,7 @@ export function SimulationPanel({
           </div>
 
           {!physics && (
-            <p className="w-full text-xs leading-4 text-slate-400 sm:w-auto sm:min-w-60 sm:flex-1">
+            <p className="simulation-hint w-full text-xs leading-4 text-slate-400 sm:w-auto sm:min-w-60 sm:flex-1">
               Select Physics Simulation to walk with a trained model.
             </p>
           )}
@@ -92,30 +96,18 @@ export function SimulationPanel({
               </div>
               {state !== "loading" && (
                 <span
-                  className="flex w-full items-center text-xs leading-4 text-slate-400 sm:min-h-8 sm:w-auto sm:min-w-40 sm:flex-1"
+                  className="simulation-status flex w-full items-center text-xs leading-4 text-slate-400 sm:min-h-8 sm:w-auto sm:min-w-40 sm:flex-1"
                   role="status"
                   aria-live="polite"
                 >
-                  {state === "error"
-                    ? "Unavailable"
-                    : poseEditing
-                      ? running
-                        ? "Pose editing · walking model paused"
-                        : "Paused · pose editing"
-                      : motionPlaying
-                        ? running
-                          ? `Motion: ${motion ?? "playing"} · walking model paused`
-                          : `Paused · motion: ${motion ?? "playing"}`
-                        : running
-                          ? "Running"
-                          : "Paused"}
+                  {statusLabel(state, controller, motion)}
                 </span>
               )}
             </>
           )}
         </div>
         {ready && simulation && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-800/70 pt-2 text-[11px] text-slate-500 xl:ml-auto xl:shrink-0 xl:border-0 xl:pt-0">
+          <div className="simulation-stats flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-800/70 pt-2 text-[11px] text-slate-500 xl:ml-auto xl:shrink-0 xl:border-0 xl:pt-0">
             <span className="whitespace-nowrap">
               Simulation{" "}
               <span className="inline-block min-w-[5ch] tabular-nums text-slate-400">
@@ -137,10 +129,10 @@ export function SimulationPanel({
           </div>
         )}
       </div>
-      {physics && state === "loading" && !failed && (
+      {physics && state === "loading" && (
         <Loading label="Loading Physics Simulation…" detail="First use may take a moment." />
       )}
-      {physics && failed && (
+      {physics && state === "error" && (
         <div role="alert" className="text-xs text-rose-300">
           Physics Simulation is unavailable. Please try again or switch to Animation.
         </div>

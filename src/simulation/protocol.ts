@@ -1,7 +1,9 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Command, Telemetry } from "../types";
+import type { Command, SimulationStatus, Telemetry } from "../types";
+
+export type SimulationTelemetry = Telemetry & { simulation: SimulationStatus };
 
 export type WorkerRequest =
   | { type: "initialize"; assetRoot: string }
@@ -9,7 +11,7 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { type: "progress"; message: string }
-  | { type: "snapshot"; telemetry: Telemetry }
+  | { type: "snapshot"; telemetry: SimulationTelemetry }
   | { type: "ready" }
   | { type: "error"; message: string };
 

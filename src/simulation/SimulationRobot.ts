@@ -1,16 +1,16 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Command, Telemetry } from "../types";
-import type { WorkerRequest, WorkerResponse } from "./protocol";
+import type { Command, SimulationStatus, Telemetry } from "../types";
+import type { SimulationTelemetry, WorkerRequest, WorkerResponse } from "./protocol";
 
-/** Main-thread adapter; both physical controllers run on one worker clock. */
+/** Main-thread adapter. All physical controllers share a single worker clock. */
 export class SimulationRobot {
   private worker: Worker | null = null;
-  private telemetry: Telemetry;
+  private telemetry: SimulationTelemetry;
   private rejectReady: ((reason: Error) => void) | null = null;
-  private disposed = false;
-  private failed = false;
+  private startup: Promise<void> | null = null;
+  private closed = false;
   private timeout: ReturnType<typeof setTimeout> | undefined;
 
   constructor(initial: Telemetry) {
@@ -35,12 +35,14 @@ export class SimulationRobot {
   }
 
   initialize(): Promise<void> {
-    return new Promise((resolve, reject) => {
+    if (this.closed) return Promise.reject(new Error("Simulation worker is closed."));
+    // One adapter owns exactly one worker, including while its assets load.
+    this.startup ??= new Promise<void>((resolve, reject) => {
       this.rejectReady = reject;
       try {
         this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
         this.worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
-          if (this.disposed || this.failed) return;
+          if (this.closed) return;
           if (data.type === "snapshot") this.telemetry = data.telemetry;
           else if (data.type === "progress") this.updateStatus("loading", data.message);
           else if (data.type === "ready") {
@@ -68,26 +70,23 @@ export class SimulationRobot {
         this.fail(error instanceof Error ? error.message : String(error));
       }
     });
+    return this.startup;
   }
 
-  private updateStatus(state: NonNullable<Telemetry["simulation"]>["state"], message?: string) {
+  private updateStatus(state: SimulationStatus["state"], message?: string) {
     this.telemetry = {
       ...this.telemetry,
-      simulation: { ...this.telemetry.simulation!, state, message },
+      simulation: { ...this.telemetry.simulation, state, message },
     };
   }
 
   private fail(message: string) {
+    if (this.closed) return;
     // Keep diagnostics available to contributors without exposing paths in the UI.
     console.error("Physics Simulation failed:", message);
-    this.failed = true;
-    clearTimeout(this.timeout);
-    this.worker?.terminate();
-    this.worker = null;
     this.telemetry = { ...this.telemetry, mode: "error" };
     this.updateStatus("error", message);
-    this.rejectReady?.(new Error(message));
-    this.rejectReady = null;
+    this.close(new Error(message));
   }
 
   private post(message: WorkerRequest) {
@@ -104,14 +103,14 @@ export class SimulationRobot {
   };
 
   applyCommand(command: Command): void {
-    if (this.disposed || this.failed) return;
+    if (this.closed) return;
     if (command.kind === "estop") {
       this.telemetry = { ...this.telemetry, mode: command.engage ? "estop" : "idle" };
     }
     if (
       command.kind === "simulation_pause" &&
       command.paused &&
-      this.telemetry.simulation?.state === "running"
+      this.telemetry.simulation.state === "running"
     )
       this.updateStatus("paused");
     this.post({ type: "command", command });
@@ -122,13 +121,20 @@ export class SimulationRobot {
   }
 
   dispose(): void {
-    this.disposed = true;
+    this.close(new Error("Simulation loading cancelled."));
+  }
+
+  private close(reason: Error): void {
+    if (this.closed) return;
+    this.closed = true;
     clearTimeout(this.timeout);
-    this.worker?.terminate();
-    this.worker = null;
-    this.rejectReady?.(new Error("Simulation loading cancelled."));
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+      window.removeEventListener("blur", this.suspend);
+      document.removeEventListener("visibilitychange", this.onVisibility);
+    }
+    this.rejectReady?.(reason);
     this.rejectReady = null;
-    window.removeEventListener("blur", this.suspend);
-    document.removeEventListener("visibilitychange", this.onVisibility);
   }
 }

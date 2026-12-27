@@ -69,3 +69,11 @@ test("uninterrupted pointer and slider bursts remain bounded and retain the late
     pose({ left_knee: 999 }),
   ]);
 });
+
+test("tiny inputs coalesce with stops, preserving real movement in between", () => {
+  assert.deepEqual(queued(velocity(0), velocity(0.001), velocity(0.004), velocity(0.0005)), [
+    velocity(0.001),
+    velocity(0.004),
+    velocity(0.0005),
+  ]);
+});

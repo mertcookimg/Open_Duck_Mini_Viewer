@@ -1,11 +1,9 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import type { JointState } from "../types";
-
-type JointPoint = { t: number; angleDeg: number };
-type JointHistory = Record<string, JointPoint[]>;
+import type { JointHistory, JointPoint } from "../hooks/telemetryHistory";
 
 interface Props {
   joints: JointState[];
@@ -14,29 +12,20 @@ interface Props {
 
 const ANGLE_RANGES = [45, 90, 180] as const;
 
-export function JointTrendPanel({ joints, history }: Props) {
-  const [selectedNames, setSelectedNames] = useState<string[]>([]);
+export const JointTrendPanel = memo(function JointTrendPanel({ joints, history }: Props) {
+  // null follows the live joint list. An empty selection means the user chose Clear.
+  const [selection, setSelectedNames] = useState<string[] | null>(null);
+  const selectedNames = selection ?? joints.map((joint) => joint.name);
   const [rangeDeg, setRangeDeg] = useState<(typeof ANGLE_RANGES)[number]>(90);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const initializedSelectionRef = useRef(false);
-
   useEffect(() => {
-    if (joints.length === 0) return;
-    setSelectedNames((prev) => {
-      if (prev.length === 0) {
-        if (!initializedSelectionRef.current) {
-          initializedSelectionRef.current = true;
-          return joints.map((joint) => joint.name);
-        }
-        return prev;
-      }
-      const valid = new Set(joints.map((joint) => joint.name));
-      const kept = prev.filter((name) => valid.has(name));
-      if (kept.length > 0) return kept;
-      return joints.map((joint) => joint.name);
-    });
-  }, [joints]);
+    if (!selection?.length || !joints.length) return;
+    const valid = new Set(joints.map((joint) => joint.name));
+    if (selection.every((name) => valid.has(name))) return;
+    const kept = selection.filter((name) => valid.has(name));
+    setSelectedNames(kept.length ? kept : null);
+  }, [joints, selection]);
 
   const visibleJoints = useMemo(() => {
     const selected = new Set(selectedNames);
@@ -140,11 +129,12 @@ export function JointTrendPanel({ joints, history }: Props) {
                   <button
                     key={joint.name}
                     type="button"
+                    aria-pressed={active}
                     onClick={() =>
-                      setSelectedNames((prev) =>
-                        prev.includes(joint.name)
-                          ? prev.filter((name) => name !== joint.name)
-                          : [...prev, joint.name],
+                      setSelectedNames(
+                        active
+                          ? selectedNames.filter((name) => name !== joint.name)
+                          : [...selectedNames, joint.name],
                       )
                     }
                     className={`px-2 py-1 rounded text-[10px] border ${
@@ -177,7 +167,7 @@ export function JointTrendPanel({ joints, history }: Props) {
       </div>
     </div>
   );
-}
+});
 
 function JointSparkline({
   name,
@@ -248,6 +238,7 @@ function ToggleButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={`px-2 py-1 rounded text-[10px] border transition-colors ${
         active
           ? "bg-duck-600 border-duck-500 text-white"

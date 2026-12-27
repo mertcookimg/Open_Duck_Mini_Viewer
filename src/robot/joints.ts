@@ -1,15 +1,16 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-export interface JointDef {
-  name: string;
-  min_deg: number;
-  max_deg: number;
-  zero_offset_deg: number;
-  in_urdf: boolean;
-}
+import type { JointConfig } from "../types";
 
-const def = (name: string, min_deg: number, max_deg: number, in_urdf = true): JointDef => ({
+export type JointDef = JointConfig;
+
+const def = <Name extends string>(
+  name: Name,
+  min_deg: number,
+  max_deg: number,
+  in_urdf = true,
+) => ({
   name,
   min_deg,
   max_deg,
@@ -17,7 +18,7 @@ const def = (name: string, min_deg: number, max_deg: number, in_urdf = true): Jo
   in_urdf,
 });
 
-export const JOINTS: readonly JointDef[] = [
+export const JOINTS = [
   def("left_hip_yaw", -30, 30),
   def("left_hip_roll", -25, 25),
   def("left_hip_pitch", -70, 30),
@@ -34,9 +35,10 @@ export const JOINTS: readonly JointDef[] = [
   def("head_roll", -30, 30, false),
   def("left_antenna", -90, 90, false),
   def("right_antenna", -90, 90, false),
-];
+] as const satisfies readonly JointDef[];
 
-export const JOINT_NAMES: readonly string[] = JOINTS.map((j) => j.name);
+export type JointName = (typeof JOINTS)[number]["name"];
+export const JOINT_NAMES: readonly JointName[] = JOINTS.map((j) => j.name);
 export const JOINTS_BY_NAME: Record<string, JointDef> = Object.fromEntries(
   JOINTS.map((j) => [j.name, j]),
 );
@@ -59,4 +61,4 @@ export const HOME_POSE: Record<string, number> = {
   head_roll: 0.0,
   left_antenna: 0.0,
   right_antenna: 0.0,
-};
+} satisfies Record<JointName, number>;

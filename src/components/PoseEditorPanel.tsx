@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useMemo } from "react";
-import type { JointConfig, JointState } from "../types";
+import { JOINTS_BY_NAME } from "../robot";
+import type { JointState } from "../types";
 
 interface Props {
   joints: JointState[];
-  jointConfigs: JointConfig[];
   enabled: boolean;
   onEnabledChange: (enabled: boolean) => void;
   overrides: Record<string, number>;
@@ -31,7 +31,6 @@ function groupOf(name: string): GroupName {
 
 export function PoseEditorPanel({
   joints,
-  jointConfigs,
   enabled,
   onEnabledChange,
   overrides,
@@ -40,10 +39,6 @@ export function PoseEditorPanel({
   disabled = false,
   physics = false,
 }: Props) {
-  const configMap = useMemo(
-    () => new Map(jointConfigs.map((cfg) => [cfg.name, cfg])),
-    [jointConfigs],
-  );
   const grouped = useMemo(() => {
     const map = new Map<GroupName, JointState[]>();
     for (const j of joints) {
@@ -102,7 +97,7 @@ export function PoseEditorPanel({
           <div key={group.name} className="space-y-1.5">
             <div className="text-[10px] uppercase tracking-wide text-slate-500">{group.name}</div>
             {group.joints.map((joint) => {
-              const cfg = configMap.get(joint.name);
+              const cfg = JOINTS_BY_NAME[joint.name];
               const min = cfg?.min_deg ?? -90;
               const max = cfg?.max_deg ?? 90;
               const value = overrides[joint.name] ?? joint.angle_deg;
@@ -133,13 +128,7 @@ export function PoseEditorPanel({
                     max={max}
                     step={0.5}
                     value={Math.max(min, Math.min(max, value))}
-                    onChange={(e) => {
-                      // Touching a slider implies "I want to edit", so flip
-                      // override mode on automatically. Avoids the
-                      // "I dragged but nothing happened" footgun.
-                      if (!enabled) onEnabledChange(true);
-                      onSetOverride(joint.name, Number(e.target.value));
-                    }}
+                    onChange={(e) => onSetOverride(joint.name, e.currentTarget.valueAsNumber)}
                     className="w-full"
                   />
                 </div>

@@ -1,11 +1,13 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
+import { CAMERA_PRESETS, type CameraPreset } from "./cameraPreset";
+
 interface Props {
   onRotate: (azim: number, elev: number) => void;
   onZoom: (factor: number) => void;
   onReset: () => void;
-  onPreset: (p: "front" | "side" | "top" | "iso") => void;
+  onPreset: (p: CameraPreset) => void;
 }
 
 const STEP_DEG = 10;
@@ -16,7 +18,7 @@ const BTN =
 export function ViewControls({ onRotate, onZoom, onReset, onPreset }: Props) {
   return (
     <>
-      <div className="absolute bottom-3 left-3 grid grid-cols-3 grid-rows-3 gap-1 p-2 bg-slate-900/80 rounded-lg backdrop-blur z-10">
+      <div className="camera-pad camera-rotation absolute bottom-3 left-3 grid grid-cols-3 grid-rows-3 gap-1 p-2 bg-slate-900/80 rounded-lg backdrop-blur z-10">
         <span />
         <button className={BTN} onClick={() => onRotate(0, -STEP_DEG)} aria-label="rotate up">
           ↑
@@ -38,7 +40,7 @@ export function ViewControls({ onRotate, onZoom, onReset, onPreset }: Props) {
         <span />
       </div>
 
-      <div className="absolute bottom-3 right-3 grid grid-cols-2 gap-1 p-2 bg-slate-900/80 rounded-lg backdrop-blur z-10">
+      <div className="camera-pad camera-presets absolute bottom-3 right-3 grid grid-cols-2 gap-1 p-2 bg-slate-900/80 rounded-lg backdrop-blur z-10">
         <button className={BTN} onClick={() => onZoom(0.85)} aria-label="zoom in">
           +
         </button>
@@ -46,18 +48,17 @@ export function ViewControls({ onRotate, onZoom, onReset, onPreset }: Props) {
           −
         </button>
         <div className="col-span-2 h-px bg-slate-700 my-1" />
-        <button className={BTN} onClick={() => onPreset("front")} title="front (1)">
-          F
-        </button>
-        <button className={BTN} onClick={() => onPreset("side")} title="side (3)">
-          S
-        </button>
-        <button className={BTN} onClick={() => onPreset("top")} title="top (7)">
-          T
-        </button>
-        <button className={BTN} onClick={() => onPreset("iso")} title="iso (5)">
-          I
-        </button>
+        {CAMERA_PRESETS.map(({ name, label, key }) => (
+          <button
+            key={name}
+            className={BTN}
+            onClick={() => onPreset(name)}
+            title={`${name} (${key})`}
+            aria-keyshortcuts={key}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </>
   );

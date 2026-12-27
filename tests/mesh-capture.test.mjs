@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
+import { RobotMeshes } from "../src/components/viewer/robotMeshes.ts";
 import { captureNewMeshes } from "../src/components/viewer/meshCapture.ts";
 
 function robotWithHelpers() {
@@ -77,4 +78,52 @@ test("captured paint targets do not include a hidden axis with a wide line hit a
     ),
     [],
   );
+});
+
+test("each material slot retains its own tint and inspection defaults", () => {
+  const { robot, cad } = robotWithHelpers();
+  const first = new THREE.MeshBasicMaterial({ color: "#aa2244", vertexColors: true });
+  const second = new THREE.MeshBasicMaterial({
+    color: "#2244aa",
+    opacity: 0.55,
+    transparent: true,
+    depthWrite: false,
+  });
+  cad.material = [new THREE.MeshDepthMaterial(), first, second];
+  cad.renderOrder = 7;
+  const meshes = new RobotMeshes();
+  const state = {
+    viewMode: "xray",
+    colorOverrides: { trunk_assembly: "#00ff00" },
+    onLinkDefaults: (defaults) => assert.deepEqual(defaults, { trunk_assembly: "#aa2244" }),
+  };
+  meshes.capture(robot, state);
+  meshes.publishPalette(state);
+  const [, a, b] = cad.material;
+  assert.equal(a.color.getHexString(), "00ff00");
+  assert.equal(b.depthTest, false);
+  assert.equal(a.vertexColors, false);
+  assert.equal(first.vertexColors, true);
+  assert.equal(second.color.getHexString(), "2244aa");
+  meshes.setMode("wireframe");
+  meshes.setColors({});
+  meshes.setMode("solid");
+  assert.equal(cad.renderOrder, 7);
+  for (const [mat, original] of [
+    [a, first],
+    [b, second],
+  ]) {
+    assert.notEqual(mat, original);
+    for (const key of [
+      "vertexColors",
+      "depthTest",
+      "depthWrite",
+      "wireframe",
+      "transparent",
+      "opacity",
+      "color",
+    ]) {
+      assert.deepEqual(mat[key], original[key]);
+    }
+  }
 });

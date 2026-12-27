@@ -14,6 +14,7 @@ export class ModelMap {
   readonly footBodies: [number, number];
   readonly floorBody: number;
   readonly baseQpos: number;
+  readonly baseQvel: number;
 
   constructor(mj: MainModule, model: MjModel, config: PolicyManifest) {
     const id = (type: number, name: string) => {
@@ -50,6 +51,13 @@ export class ModelMap {
       throw new Error("The walking scene must have a floating base.");
     }
     this.baseQpos = model.jnt_qposadr[freeJoint];
+    this.baseQvel = model.jnt_dofadr[freeJoint];
+  }
+
+  /** Copy out of the MuJoCo heap in policy order, including for pose transitions. */
+  jointPositions(data: MjData): number[] {
+    const qpos = data.qpos;
+    return this.qpos.map((address) => qpos[address]);
   }
 
   contactState(model: MjModel, data: MjData) {

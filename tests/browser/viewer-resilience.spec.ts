@@ -174,23 +174,7 @@ test("Physics Simulation pause finishes foot fades then stops GPU draws and resu
   await expect.poll(() => draws(page)).toBeGreaterThan(before);
 });
 
-test("repeated isometric and top presets do not keep zooming out", async ({ page }) => {
-  await page.goto("./");
-  await ready(page);
-  await page.getByRole("button", { name: "EMERGENCY STOP", exact: true }).click();
-  const canvas = page.locator("main canvas").first();
-  for (const title of ["iso (5)", "top (7)"]) {
-    const preset = page.getByTitle(title, { exact: true });
-    await preset.click();
-    const first = await canvas.screenshot();
-    for (let i = 0; i < 5; i++) await preset.click();
-    await expect.poll(async () => (await canvas.screenshot()).equals(first)).toBe(true);
-  }
-});
-
-test("a camera choice made while an STL loads survives final asset completion", async ({
-  page,
-}) => {
+async function observeViewMatrix(page: Page) {
   // The grid stays at the world origin in Animation, so its model-view matrix
   // is the camera view matrix. Observe actual GPU uploads without exposing
   // viewer internals; the 40-division grid has 164 line vertices.
@@ -219,6 +203,46 @@ test("a camera choice made while an STL loads survives final asset completion", 
       return draw.call(this, mode, first, count);
     };
   });
+  return () => page.locator("main canvas").first().getAttribute("data-grid-view-matrix");
+}
+
+test("repeated camera presets preserve zoom and match the corresponding shortcuts", async ({
+  page,
+}) => {
+  const matrix = await observeViewMatrix(page);
+  await page.goto("./");
+  await ready(page);
+  await page.getByRole("button", { name: "EMERGENCY STOP", exact: true }).click();
+  await expect(page.getByRole("button", { name: "RELEASE E-STOP", exact: true })).toBeVisible();
+  await expect.poll(matrix).not.toBeNull();
+  for (const [title, key] of [
+    ["front (1)", "1"],
+    ["side (3)", "3"],
+    ["iso (5)", "5"],
+    ["top (7)", "7"],
+  ]) {
+    const preset = page.getByTitle(title, { exact: true });
+    const previous = await matrix();
+    await preset.click();
+    await expect.poll(matrix).not.toBe(previous);
+    const first = JSON.parse((await matrix())!) as number[];
+    const maxChange = async () => {
+      const current = JSON.parse((await matrix())!) as number[];
+      return Math.max(...current.map((value, i) => Math.abs(value - first[i])));
+    };
+    for (let i = 0; i < 5; i++) await preset.click();
+    await expect.poll(maxChange).toBeLessThan(1e-5);
+    await page.getByTitle(key === "1" ? "side (3)" : "front (1)", { exact: true }).click();
+    await expect.poll(maxChange).toBeGreaterThan(0.1);
+    await page.keyboard.press(key);
+    await expect.poll(maxChange).toBeLessThan(1e-5);
+  }
+});
+
+test("a camera choice made while an STL loads survives final asset completion", async ({
+  page,
+}) => {
+  const matrix = await observeViewMatrix(page);
   let releaseMesh!: () => void;
   let meshRequested!: () => void;
   const release = new Promise<void>((resolve) => {
@@ -239,7 +263,6 @@ test("a camera choice made while an STL loads survives final asset completion", 
   await expect(loading).not.toContainText(/\.stl|\.urdf|public\//i);
   await page.getByRole("button", { name: "EMERGENCY STOP", exact: true }).click();
   await expect(page.getByRole("button", { name: "RELEASE E-STOP", exact: true })).toBeVisible();
-  const matrix = () => page.locator("main canvas").first().getAttribute("data-grid-view-matrix");
   await expect.poll(matrix).not.toBeNull();
   const initial = await matrix();
   await page.getByTitle("front (1)", { exact: true }).click();
@@ -248,4 +271,18 @@ test("a camera choice made while an STL loads survives final asset completion", 
   releaseMesh();
   await ready(page);
   await expect.poll(matrix).toBe(chosenView);
+
+  // Preserve manual framing through rotation. Reset should then fit the
+  // current viewport and keep adapting to subsequent changes in aspect.
+  await page.setViewportSize({ width: 320, height: 1100 });
+  const canvas = page.locator("main canvas").first();
+  await expect
+    .poll(() => canvas.evaluate((el) => el.clientHeight / el.clientWidth))
+    .toBeGreaterThan(1.5);
+  await expect.poll(matrix).toBe(chosenView);
+  await page.keyboard.press("0");
+  await expect.poll(matrix).not.toBe(chosenView);
+  const portrait = await matrix();
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await expect.poll(matrix).not.toBe(portrait);
 });

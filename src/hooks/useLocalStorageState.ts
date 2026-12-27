@@ -1,7 +1,7 @@
 // Copyright 2026 Masato Kobayashi
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * `useState` persisted to localStorage under `key`.
@@ -30,7 +30,12 @@ export function useLocalStorageState<T>(
     }
   });
 
+  // Reading settings must not overwrite the original data with sanitized
+  // values or defaults, even when StrictMode replays the mount effect.
+  const previous = useRef(value);
   useEffect(() => {
+    if (Object.is(previous.current, value)) return;
+    previous.current = value;
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
     } catch {
